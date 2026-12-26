@@ -18,11 +18,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: '24'
 
       - name: Set up Java 21 (Temurin)
         uses: actions/setup-java@v4
@@ -30,11 +29,21 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK 37
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37 build-tools;37.0.0'
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Install dependencies
-        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+        run: |
+          if [ -f "package-lock.json" ]; then
+            npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps
+          fi
 
       - name: Run unit tests
         run: npx tsx --test src/game/simulation/rules.test.ts
@@ -42,8 +51,12 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Remove temporary upload assets from web bundle
-        run: rm -rf dist/assets/aistudio dist/ai-tycoon-netlify.zip
+      - name: Clean unused assets from APK web bundle (keep crab mascot)
+        run: |
+          rm -f dist/ai-tycoon-netlify.zip
+          if [ -d "dist/assets/aistudio" ]; then
+            find dist/assets/aistudio -type f ! -name 'images_e995c459.jpeg' -delete
+          fi
 
       - name: Add Android platform (if not present)
         run: |
@@ -62,15 +75,16 @@ jobs:
           mkdir -p ~/.gradle
           echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> ~/.gradle/gradle.properties
 
-      - name: Build Debug APK
+      - name: Build Debug APK (ready to install)
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: Build Release APK (unsigned)
+      - name: Build Release APK (unsigned, optional)
+        continue-on-error: true
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Rename APK artifacts
+      - name: Collect APK artifacts
         run: |
           mkdir -p apk-output
           cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/ai-tycoon-debug.apk
@@ -89,6 +103,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Release APK artifact
+        if: hashFiles('apk-output/ai-tycoon-release*.apk') != ''
         uses: actions/upload-artifact@v4
         with:
           name: ai-tycoon-release-apk

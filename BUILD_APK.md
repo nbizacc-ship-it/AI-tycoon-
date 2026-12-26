@@ -24,7 +24,7 @@ Your release APKs will appear under **Releases** with direct download links.
 
 ## Option 2: Build Locally with Android Studio
 
-Requirements: Node.js 20+, Java 21 (Temurin), and Android Studio (with Android SDK installed).
+Requirements: Node.js 24+, Java 21 (Temurin), and Android Studio (with Android SDK installed).
 
 ```bash
 npm install
