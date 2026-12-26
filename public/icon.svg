@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="50%" stop-color="#111827" />
+      <stop offset="100%" stop-color="#1e1b4b" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <linearGradient id="cubeTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <linearGradient id="cubeLeft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#312e81" />
+    </linearGradient>
+    <linearGradient id="cubeRight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0891b2" />
+      <stop offset="100%" stop-color="#164e63" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="16" y="16" width="480" height="480" rx="98" fill="none" stroke="url(#accent)" stroke-opacity="0.35" stroke-width="6" />
+
+  <!-- Circuit pins radiating from central core -->
+  <g stroke="#22d3ee" stroke-opacity="0.55" stroke-width="8" stroke-linecap="round">
+    <line x1="256" y1="84" x2="256" y2="128" />
+    <line x1="256" y1="384" x2="256" y2="428" />
+    <line x1="108" y1="176" x2="148" y2="198" />
+    <line x1="364" y1="314" x2="404" y2="336" />
+    <line x1="404" y1="176" x2="364" y2="198" />
+    <line x1="148" y1="314" x2="108" y2="336" />
+  </g>
+  <g fill="#22d3ee">
+    <circle cx="256" cy="78" r="9" />
+    <circle cx="256" cy="434" r="9" />
+    <circle cx="102" cy="172" r="9" />
+    <circle cx="410" cy="340" r="9" />
+    <circle cx="410" cy="172" r="9" />
+    <circle cx="102" cy="340" r="9" />
+  </g>
+
+  <!-- Isometric AI Core Cube -->
+  <polygon points="256,128 368,192 256,256 144,192" fill="url(#cubeTop)" />
+  <polygon points="144,192 256,256 256,384 144,320" fill="url(#cubeLeft)" />
+  <polygon points="368,192 256,256 256,384 368,320" fill="url(#cubeRight)" />
+  <polygon points="256,128 368,192 368,320 256,384 144,320 144,192" fill="none" stroke="#e0f2fe" stroke-opacity="0.6" stroke-width="5" stroke-linejoin="round" />
+
+  <!-- Glowing Neural Node on Top Face -->
+  <circle cx="256" cy="192" r="24" fill="#0b0f19" stroke="#ffffff" stroke-width="5" />
+  <circle cx="256" cy="192" r="10" fill="#22d3ee" />
+</svg>

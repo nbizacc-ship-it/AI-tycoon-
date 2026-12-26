@@ -1,0 +1,6 @@
+{
+  "name": "AI Tycoon",
+  "description": "A deep isometric AI company management simulation game. Build the intelligence industry from 2019 solo founder to global AI titan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
