@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GameState, Employee } from '../simulation/types';
 import { OFFICE_TIER_DATA } from '../simulation/constants';
+import { EMPLOYEE_ROLE_META, calculateTeamModifiers } from '../simulation/rules';
 import { soundManager } from '../sound/audio';
 import { AvatarGenerator } from './AvatarGenerator';
 import {
@@ -39,17 +40,27 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
   const maxCapacity = currentTierData.capacity;
   const isFull = gameState.employees.length >= maxCapacity;
 
-  const candidatePool = gameState.candidatePool;
-  const currentCandidate = candidatePool[candidateIndex] || candidatePool[0] || null;
+  const candidatePool = gameState.candidatePool || [];
+  const safeIndex = candidatePool.length > 0 ? Math.min(candidateIndex, candidatePool.length - 1) : 0;
+  const currentCandidate = candidatePool[safeIndex] || null;
+  const teamMods = calculateTeamModifiers(gameState.employees || [], gameState.globalProductivityBonus || 0);
 
   const handlePrev = () => {
+    if (candidatePool.length === 0) return;
     soundManager.playClick();
-    setCandidateIndex((prev) => (prev > 0 ? prev - 1 : candidatePool.length - 1));
+    setCandidateIndex((prev) => {
+      const clamped = Math.min(prev, candidatePool.length - 1);
+      return clamped > 0 ? clamped - 1 : candidatePool.length - 1;
+    });
   };
 
   const handleNext = () => {
+    if (candidatePool.length === 0) return;
     soundManager.playClick();
-    setCandidateIndex((prev) => (prev < candidatePool.length - 1 ? prev + 1 : 0));
+    setCandidateIndex((prev) => {
+      const clamped = Math.min(prev, candidatePool.length - 1);
+      return clamped < candidatePool.length - 1 ? clamped + 1 : 0;
+    });
   };
 
   const handleHire = (candidate: Employee) => {
@@ -59,42 +70,42 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-150">
-      <div className="relative w-full max-w-5xl h-[92vh] max-h-[820px] rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-900 border border-amber-900/40">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-1.5 sm:p-4">
+      <div className="relative w-full max-w-5xl h-[94dvh] sm:h-[92vh] sm:max-h-[820px] rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-900 border border-amber-900/40">
         {/* Top Control Bar over Desk */}
-        <div className="h-14 px-6 bg-stone-950/90 border-b border-stone-800 text-slate-100 flex items-center justify-between z-20">
-          <div className="flex items-center gap-3">
-            <span className="text-xs uppercase font-mono tracking-wider font-bold text-amber-400 flex items-center gap-1.5">
+        <div className="px-3 sm:px-6 py-2.5 sm:py-0 sm:h-14 bg-stone-950/95 border-b border-stone-800 text-slate-100 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <span className="text-[11px] sm:text-xs uppercase font-mono tracking-wider font-bold text-amber-400 flex items-center gap-1.5">
               <Briefcase className="w-4 h-4 text-amber-500" />
-              Founder's Desk · Talent Hiring
+              <span className="hidden sm:inline">Founder's Desk · Talent</span>
+              <span className="sm:hidden">Hiring</span>
             </span>
-            <span className="text-xs text-slate-400">|</span>
-            <div className="flex items-center gap-1 bg-stone-900 p-1 rounded-xl border border-stone-800 text-xs">
+            <div className="flex items-center gap-1 bg-stone-900 p-1 rounded-xl border border-stone-800 text-[11px] sm:text-xs">
               <button
                 onClick={() => setViewMode('desk')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                   viewMode === 'desk'
                     ? 'bg-amber-600 text-white shadow'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Candidate Resumes (SV)
+                Resumes ({candidatePool.length})
               </button>
               <button
                 onClick={() => setViewMode('roster')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`px-2.5 sm:px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
                   viewMode === 'roster'
                     ? 'bg-amber-600 text-white shadow'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Active Roster ({gameState.employees.length}/{maxCapacity})
+                Roster ({gameState.employees.length}/{maxCapacity})
               </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="text-xs font-mono text-slate-300 hidden sm:block">
+          <div className="flex items-center gap-3">
+            <div className="text-xs font-mono text-slate-300 hidden md:block">
               HQ Capacity: <strong className="text-amber-400">{gameState.employees.length}</strong> / {maxCapacity} staff
             </div>
             <button
@@ -102,6 +113,7 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
                 soundManager.playClick();
                 onClose();
               }}
+              aria-label="Close Talent Hiring"
               className="p-1.5 rounded-lg hover:bg-stone-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -112,7 +124,7 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
         {/* View Mode 1: Skeuomorphic Wooden Desk with Paper CV */}
         {viewMode === 'desk' ? (
           <div
-            className="relative flex-1 flex items-center justify-center p-3 sm:p-4 select-none overflow-y-auto overflow-x-hidden"
+            className="relative flex-1 flex flex-col sm:flex-row items-center justify-start sm:justify-center gap-3 p-3 sm:p-4 select-none overflow-y-auto overflow-x-hidden"
             style={{
               backgroundColor: '#3b2416',
               backgroundImage: `
@@ -123,8 +135,8 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
               boxShadow: 'inset 0 0 100px rgba(0,0,0,0.85)',
             }}
           >
-            {/* Top-Right Desk Plant (Succulent Bush seen from top) */}
-            <div className="absolute -top-6 -right-6 sm:top-4 sm:right-6 w-36 h-36 sm:w-48 sm:h-48 pointer-events-none drop-shadow-[0_15px_25px_rgba(0,0,0,0.7)] z-10 transition-transform duration-300">
+            {/* Top-Right Desk Plant (hidden on small phones to keep CV clear) */}
+            <div className="hidden md:block absolute top-4 right-6 w-44 h-44 pointer-events-none drop-shadow-[0_15px_25px_rgba(0,0,0,0.7)] z-10">
               <svg viewBox="0 0 200 200" className="w-full h-full">
                 {/* Pot rim shadow */}
                 <circle cx="100" cy="100" r="92" fill="#142617" opacity="0.6" />
@@ -187,7 +199,7 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
             </div>
 
             {/* Middle-Right Porcelain Saucer with Fresh Hot Black Coffee & Crema */}
-            <div className="absolute bottom-6 right-6 sm:bottom-16 sm:right-16 w-32 h-32 sm:w-44 sm:h-44 pointer-events-none drop-shadow-[0_20px_35px_rgba(0,0,0,0.85)] z-10 transition-transform duration-300">
+            <div className="hidden md:block absolute bottom-12 right-12 w-40 h-40 pointer-events-none drop-shadow-[0_20px_35px_rgba(0,0,0,0.85)] z-10">
               <svg viewBox="0 0 200 200" className="w-full h-full">
                 {/* Cast shadow under saucer */}
                 <circle cx="104" cy="104" r="88" fill="#000000" opacity="0.45" filter="blur(4px)" />
@@ -236,22 +248,26 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
             </div>
 
             {/* Desktop Left Navigation Arrow */}
-            <button
-              onClick={handlePrev}
-              className="absolute left-2 sm:left-4 z-30 p-2 sm:p-3 rounded-full bg-stone-900/80 hover:bg-stone-900 text-stone-200 hover:text-white shadow-2xl border border-stone-700/80 cursor-pointer transition-all hover:scale-110 active:scale-95"
-              title="Previous Resume"
-            >
-              <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
-            </button>
+            {candidatePool.length > 1 && (
+              <button
+                onClick={handlePrev}
+                className="hidden sm:flex absolute left-4 z-30 p-3 rounded-full bg-stone-900/85 hover:bg-stone-900 text-stone-200 hover:text-white shadow-2xl border border-stone-700/80 cursor-pointer transition-all"
+                title="Previous Resume"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+            )}
 
             {/* Desktop Right Navigation Arrow */}
-            <button
-              onClick={handleNext}
-              className="absolute right-2 sm:right-4 z-30 p-2 sm:p-3 rounded-full bg-stone-900/80 hover:bg-stone-900 text-stone-200 hover:text-white shadow-2xl border border-stone-700/80 cursor-pointer transition-all hover:scale-110 active:scale-95"
-              title="Next Resume"
-            >
-              <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
-            </button>
+            {candidatePool.length > 1 && (
+              <button
+                onClick={handleNext}
+                className="hidden sm:flex absolute right-4 z-30 p-3 rounded-full bg-stone-900/85 hover:bg-stone-900 text-stone-200 hover:text-white shadow-2xl border border-stone-700/80 cursor-pointer transition-all"
+                title="Next Resume"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            )}
 
             {/* Physical Paper Curriculum Vitae (SV) Document */}
             {currentCandidate ? (
@@ -303,8 +319,8 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
                       size={74}
                       className="rounded object-cover"
                     />
-                    <div className="absolute -bottom-2 -right-2 px-1.5 py-0.5 rounded bg-stone-900 text-stone-100 text-[9px] font-mono font-bold uppercase tracking-wider shadow">
-                      {currentCandidate.role}
+                    <div className="absolute -bottom-2 -right-2 px-1.5 py-0.5 rounded bg-stone-900 text-stone-100 text-[9px] font-mono font-bold uppercase tracking-wider shadow whitespace-nowrap">
+                      {EMPLOYEE_ROLE_META[currentCandidate.role]?.shortLabel || currentCandidate.role}
                     </div>
                   </div>
                 </div>
@@ -399,6 +415,12 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
                   <p className="italic text-stone-600 line-clamp-2">
                     "{currentCandidate.resume.bio}"
                   </p>
+                  {EMPLOYEE_ROLE_META[currentCandidate.role] && (
+                    <div className="mt-1.5 px-2 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-900 text-[10px] font-mono flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-bold">⚡ Auto: {EMPLOYEE_ROLE_META[currentCandidate.role].autoAction}</span>
+                      <span className="text-emerald-700">{EMPLOYEE_ROLE_META[currentCandidate.role].benefit}</span>
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-1 mt-1">
                     {currentCandidate.resume.techStack.slice(0, 4).map((tech) => (
                       <span
@@ -459,12 +481,51 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
                   </button>
                 </div>
               </div>
-            ) : null}
+            ) : (
+              <div className="max-w-md mx-auto p-6 rounded-2xl bg-stone-950/90 border border-stone-700 text-center text-stone-200 space-y-3 z-20">
+                <Users className="w-10 h-10 mx-auto text-amber-400" />
+                <h3 className="text-sm font-bold">All Candidates Hired This Month</h3>
+                <p className="text-xs text-stone-400">
+                  Fresh resumes from Stanford, MIT, and frontier AI labs arrive automatically at the start of next month.
+                </p>
+                <button
+                  onClick={() => setViewMode('roster')}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer"
+                >
+                  View Active Roster ({gameState.employees.length})
+                </button>
+              </div>
+            )}
 
-            {/* Page Indicator at Bottom Right on Desk: "1 / 4" */}
-            <div className="absolute bottom-4 right-6 text-stone-400/80 font-mono text-xs z-20 font-bold bg-stone-900/60 px-3 py-1 rounded-full border border-stone-700/50">
-              {candidateIndex + 1} / {candidatePool.length}
-            </div>
+            {/* Mobile Prev / Counter / Next Controls (kept cleanly below CV card) */}
+            {candidatePool.length > 0 && (
+              <div className="flex sm:hidden items-center justify-center gap-4 w-full z-20 pb-2">
+                <button
+                  onClick={handlePrev}
+                  disabled={candidatePool.length <= 1}
+                  className="px-3.5 py-2 rounded-xl bg-stone-900 border border-stone-700 text-stone-200 text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Prev
+                </button>
+                <span className="text-stone-200 font-mono text-xs font-bold bg-stone-900/90 px-3 py-1.5 rounded-full border border-stone-700">
+                  {safeIndex + 1} / {candidatePool.length}
+                </span>
+                <button
+                  onClick={handleNext}
+                  disabled={candidatePool.length <= 1}
+                  className="px-3.5 py-2 rounded-xl bg-stone-900 border border-stone-700 text-stone-200 text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                >
+                  Next <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Desktop Page Indicator at Bottom Right on Desk */}
+            {candidatePool.length > 0 && (
+              <div className="hidden sm:block absolute bottom-4 right-6 text-stone-200 font-mono text-xs z-20 font-bold bg-stone-900/80 px-3 py-1 rounded-full border border-stone-700/60">
+                {safeIndex + 1} / {candidatePool.length}
+              </div>
+            )}
           </div>
         ) : (
           /* View Mode 2: Active Team Roster */
@@ -488,6 +549,35 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
               </button>
             </div>
 
+            {gameState.employees.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 font-mono text-[11px]">
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">R&amp;D Speed</div>
+                  <div className="font-bold text-purple-300">{teamMods.researchSpeedMultiplier}x</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">Demand Boost</div>
+                  <div className="font-bold text-pink-300">{teamMods.productDemandMultiplier}x</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">Train Cost</div>
+                  <div className="font-bold text-indigo-300">{Math.round(teamMods.trainingCostMultiplier * 100)}%</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">Infra Bill</div>
+                  <div className="font-bold text-emerald-300">{Math.round(teamMods.infraCostMultiplier * 100)}%</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">Agent Escape</div>
+                  <div className="font-bold text-orange-300">+{teamMods.agentEscapeBonus}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <div className="text-[10px] text-slate-400">B2B Deals</div>
+                  <div className="font-bold text-sky-300">{teamMods.enterpriseDealMultiplier}x</div>
+                </div>
+              </div>
+            )}
+
             {gameState.employees.length === 0 ? (
               <div className="p-12 text-center text-slate-500 space-y-2">
                 <Users className="w-12 h-12 mx-auto text-slate-600" />
@@ -502,16 +592,7 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {gameState.employees.map((emp) => {
-                  const roleBenefit =
-                    emp.role === 'scientist'
-                      ? 'Accelerates Research & Model Eval'
-                      : emp.role === 'infrastructure'
-                      ? 'Cuts GPU Power & Cluster Wear'
-                      : emp.role === 'marketing'
-                      ? 'Boosts Organic Demand'
-                      : emp.role === 'product'
-                      ? 'Boosts Adoption & Retention'
-                      : 'Reduces Product Churn';
+                  const meta = EMPLOYEE_ROLE_META[emp.role];
 
                   return (
                     <div
@@ -528,8 +609,8 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
                         <div>
                           <div className="text-sm font-bold text-white flex flex-wrap items-center gap-2">
                             <span>{emp.name}</span>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/60 uppercase">
-                              {emp.role} · Lv.{emp.level}
+                            <span className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase ${meta?.colorBadge || 'bg-cyan-950 text-cyan-300 border-cyan-800/60'}`}>
+                              {meta?.title || emp.role} · Lv.{emp.level}
                             </span>
                           </div>
                           <div className="text-xs text-slate-400 mt-0.5">
@@ -539,7 +620,7 @@ export const EmployeesModal: React.FC<EmployeesModalProps> = ({
                             ${emp.salaryMonthly.toLocaleString()}/mo · Prod {emp.productivity}% · Rating {emp.resume.rating || 85}
                           </div>
                           <div className="text-[10px] font-mono text-amber-300/90 mt-0.5">
-                            {roleBenefit}
+                            ⚡ {emp.currentTaskLabel || meta?.autoAction} — {meta?.benefit}
                           </div>
                         </div>
                       </div>

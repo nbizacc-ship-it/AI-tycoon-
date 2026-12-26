@@ -434,3 +434,338 @@ test('MoE active parameters, frontier scale benchmarks, randomized review avatar
   assert.ok(anthropic && anthropic.latestModelName.includes('Claude Fable 5.1'));
 });
 
+test('normalizeGameState repairs legacy/corrupt saves and rejects invalid payloads', async () => {
+  const { normalizeGameState } = await import('./storage');
+
+  assert.equal(normalizeGameState(null), null);
+  assert.equal(normalizeGameState('bad-json'), null);
+  assert.equal(normalizeGameState({ companyName: 'NoDate Inc' }), null);
+
+  const repaired = normalizeGameState({
+    mode: 'historical',
+    currentDate: { year: 1999, month: 99, day: -5 },
+    speed: 99,
+    officeTier: 9,
+    cash: Number.NaN,
+    reputation: 250,
+    brandAwareness: -10,
+    founderEquityPercent: 2,
+    coffeeBoostDaysRemaining: -3,
+    peakSubscribers: Number.POSITIVE_INFINITY,
+    marketingMonthlySpend: -500,
+    companyName: '   ',
+  });
+
+  assert.ok(repaired);
+  assert.equal(repaired.currentDate.year, 2019);
+  assert.equal(repaired.currentDate.month, 12);
+  assert.equal(repaired.currentDate.day, 1);
+  assert.equal(repaired.speed, 1);
+  assert.equal(repaired.officeTier, 5);
+  assert.ok(Number.isFinite(repaired.cash));
+  assert.equal(repaired.reputation, 100);
+  assert.equal(repaired.brandAwareness, 0);
+  assert.equal(repaired.founderEquityPercent, 5);
+  assert.equal(repaired.coffeeBoostDaysRemaining, 0);
+  assert.equal(repaired.peakSubscribers, 0);
+  assert.equal(repaired.marketingMonthlySpend, 0);
+  assert.ok(repaired.companyName.trim().length > 0);
+});
+
+test('sanitizePrice, calculateUpdatedBrandAwareness, enterprise zero-guard, valuation, and badges', async () => {
+  const {
+    sanitizePrice,
+    calculateUpdatedBrandAwareness,
+    calculateCompanyValuation,
+    getAchievementBadges,
+  } = await import('./rules');
+  const { createInitialState } = await import('./engine');
+
+  // sanitizePrice
+  assert.equal(sanitizePrice(Number.NaN, 1, 500, 20), 20);
+  assert.equal(sanitizePrice(Number.POSITIVE_INFINITY, 1, 500, 20), 20);
+  assert.equal(sanitizePrice(-10, 1, 500, 20), 1);
+  assert.equal(sanitizePrice(9999, 1, 500, 20), 500);
+  assert.equal(sanitizePrice(49, 1, 500, 20), 49);
+
+  // calculateUpdatedBrandAwareness preserves organic awareness
+  const reduced = calculateUpdatedBrandAwareness(60, 5000, 0);
+  assert.ok(reduced >= 55 && reduced <= 60, `Expected gentle drop from 60, got ${reduced}`);
+  const boosted = calculateUpdatedBrandAwareness(20, 0, 10000);
+  assert.ok(boosted > 20);
+  assert.equal(calculateUpdatedBrandAwareness(99, 0, 50000), 100);
+
+  // calculateProductEconomics respects explicit enterpriseContracts: 0
+  const zeroEntProduct: AIProduct = {
+    id: 'prod_zero_ent',
+    name: 'ZeroEnt Test',
+    category: 'enterprise_agent',
+    modelId: 'm_1',
+    releaseDate: { year: 2025, month: 1, day: 1 },
+    hostingMode: 'cloud_serverless',
+    monetizationChannel: 'd2c_subscription',
+    monthlySubscriptionPrice: 20,
+    apiPricePerMillionTokens: 2.0,
+    enterprisePriceMonthly: 20000,
+    enterpriseContracts: 0,
+    activeSubscribers: 100,
+    monthlyApiTokensMillion: 0,
+    enabledFeatures: [],
+    monthlyRevenue: 0,
+    monthlyServerCost: 0,
+    userRating: 4.0,
+    reputationImpact: 2,
+  };
+  const weakModel: TrainedModel = {
+    id: 'm_1',
+    name: 'Mini-1B',
+    version: '1.0',
+    architecture: 'transformer_dense',
+    parametersBillion: 1,
+    contextLengthTokens: 2048,
+    trainedTokensBillion: 20,
+    layers: 16,
+    hiddenDim: 2048,
+    heads: 16,
+    kvHeads: 4,
+    precision: 'BF16',
+    datasetBlend: { webPct: 80, codePct: 10, mathPct: 5, arxivPct: 5, syntheticPct: 0 },
+    trainingHyperparams: {
+      optimizer: 'AdamW',
+      learningRate: 0.0003,
+      warmupSteps: 500,
+      weightDecay: 0.1,
+      gradClipNorm: 1.0,
+      globalBatchTokens: 1000000,
+      tensorParallelism: 1,
+      pipelineParallelism: 1,
+      precision: 'BF16',
+      activation: 'SwiGLU',
+    },
+    benchmarks: {
+      mmlu: 45,
+      coding: 40,
+      reasoning: 38,
+      writing: 45,
+      safety: 60,
+      gpqaDiamond: 25,
+      arenaElo: 1000,
+      latencyTokensSec: 90,
+      overallScore: 44,
+    },
+    trainingCost: 1000,
+    createdDate: { year: 2025, month: 1, day: 1 },
+    isProprietary: true,
+    isOpenWeights: false,
+  };
+  const ecoZero = calculateProductEconomics(zeroEntProduct, weakModel, 30);
+  assert.equal(ecoZero.enterpriseContractsTarget, 0);
+  assert.ok(ecoZero.monthlyChurnCount >= 0 && ecoZero.monthlyChurnCount <= 100);
+
+  // Valuation & achievement badges
+  const state = createInitialState('historical');
+  const baseVal = calculateCompanyValuation(state);
+  assert.ok(baseVal >= 100000);
+  const badgesBefore = getAchievementBadges(state);
+  assert.equal(badgesBefore.find((b) => b.id === 'first_model')?.unlocked, false);
+
+  state.trainedModels.push({ ...weakModel, benchmarks: { ...weakModel.benchmarks, overallScore: 85 } });
+  state.products.push({ ...zeroEntProduct, activeSubscribers: 1500 });
+  state.monthlyRevenueEst = 1200000;
+  state.officeTier = 5;
+  state.githubRepos = [{
+    id: 'r1',
+    name: 'mini-1b',
+    description: 'Open weights',
+    stars: 15000,
+    forks: 2000,
+    primaryLanguage: 'Python',
+    license: 'MIT',
+    latestCommit: 'Release v1.0',
+    commitsCount: 42,
+    openIssues: 5,
+    isOpenWeights: true,
+    isOpenSource: true,
+  }];
+  state.customAsics = [{
+    id: 'a1', name: 'ASIC-1', fabPartner: 'TSMC 3nm', sramMb: 64, targetTFlops: 1500,
+    tapeoutCost: 100000, tapeOutCost: 100000, monthsRemaining: 0, isTapedOut: true,
+    producedChipsCount: 4, costPerChip: 3000, powerWatts: 400,
+  }];
+
+  const boostedVal = calculateCompanyValuation(state);
+  assert.ok(boostedVal > baseVal * 10);
+  const badgesAfter = getAchievementBadges(state);
+  assert.ok(badgesAfter.every((b) => b.unlocked), 'All 8 achievement badges should be unlocked');
+});
+
+test('all 10 employee roles, bulk GPU volume discounts, post-training modifiers, and sandbox escape simulation', async () => {
+  const {
+    EMPLOYEE_ROLE_META,
+    calculateTeamModifiers,
+    calculateBulkGpuCost,
+    evaluateAgentEscapeRun,
+  } = await import('./rules');
+  const { generateCandidate } = await import('./engine');
+
+  // 1. Verify all 10 roles exist in EMPLOYEE_ROLE_META
+  const expectedRoles = [
+    'scientist',
+    'engineer',
+    'infrastructure',
+    'product',
+    'marketing',
+    'ai_architect',
+    'finetune_expert',
+    'agent_engineer',
+    'safety_researcher',
+    'bizdev_sales',
+  ] as const;
+  for (const r of expectedRoles) {
+    assert.ok(EMPLOYEE_ROLE_META[r], `Missing role metadata for ${r}`);
+    assert.ok(EMPLOYEE_ROLE_META[r].autoAction.length > 0);
+    assert.ok(EMPLOYEE_ROLE_META[r].benefit.length > 0);
+  }
+
+  // 2. Verify new roles contribute to calculateTeamModifiers
+  const team = [
+    { ...generateCandidate(10, 2024), role: 'ai_architect' as const, productivity: 90, level: 2 },
+    { ...generateCandidate(11, 2024), role: 'finetune_expert' as const, productivity: 90, level: 2 },
+    { ...generateCandidate(12, 2024), role: 'agent_engineer' as const, productivity: 90, level: 2 },
+    { ...generateCandidate(13, 2024), role: 'safety_researcher' as const, productivity: 90, level: 2 },
+    { ...generateCandidate(14, 2024), role: 'bizdev_sales' as const, productivity: 90, level: 2 },
+  ];
+  const mods = calculateTeamModifiers(team, 0);
+  assert.equal(mods.architectCount, 1);
+  assert.equal(mods.finetuneExpertCount, 1);
+  assert.equal(mods.agentEngineerCount, 1);
+  assert.equal(mods.safetyResearcherCount, 1);
+  assert.equal(mods.bizdevCount, 1);
+  assert.ok(mods.trainingCostMultiplier < 1.0, 'AI Architect must reduce training cost');
+  assert.ok(mods.agentEscapeBonus > 0, 'Agent Engineer must boost sandbox escape');
+  assert.ok(mods.safetyBenchmarkBonus > 0, 'Safety Researcher must boost safety bonus');
+  assert.ok(mods.enterpriseDealMultiplier > 1.0, 'Enterprise Sales VP must lift deal multiplier');
+
+  // 3. Verify bulk GPU purchase volume discounts & clamping
+  const b1 = calculateBulkGpuCost(10000, 1);
+  assert.equal(b1.discountPct, 0);
+  assert.equal(b1.totalCost, 10000);
+
+  const b8 = calculateBulkGpuCost(10000, 8);
+  assert.equal(b8.discountPct, 5);
+  assert.equal(b8.totalCost, 76000);
+
+  const b32 = calculateBulkGpuCost(10000, 32);
+  assert.equal(b32.discountPct, 10);
+  assert.equal(b32.totalCost, 288000);
+
+  const bClamped = calculateBulkGpuCost(1000, 999);
+  assert.equal(bClamped.quantity, 256);
+
+  // 4. Post-training GRPO + MLA + speculative decoding improve benchmarks & tok/s
+  const blend = { webPct: 45, codePct: 25, mathPct: 15, arxivPct: 10, syntheticPct: 5 };
+  const baseHp = {
+    optimizer: 'AdamW' as const,
+    learningRate: 0.0003,
+    warmupSteps: 2000,
+    weightDecay: 0.1,
+    gradClipNorm: 1.0,
+    globalBatchTokens: 2000000,
+    tensorParallelism: 8,
+    pipelineParallelism: 2,
+    precision: 'BF16' as const,
+    activation: 'SwiGLU' as const,
+  };
+  const tunedHp = {
+    ...baseHp,
+    lrSchedule: 'wsd' as const,
+    attentionType: 'mla' as const,
+    ropeScaling: 'yarn' as const,
+    alignmentMethod: 'grpo' as const,
+    sftFocus: 'reasoning' as const,
+    loraRank: 'full' as const,
+    exportQuant: 'fp8' as const,
+    speculativeDecoding: true,
+  };
+  const res = ['res_transformer', 'res_scaling_laws', 'res_sft'];
+  const baseScore = calculateBenchmarkScores(8, 120, 'transformer_dense', blend, baseHp, res, 1, 75);
+  const tunedScore = calculateBenchmarkScores(8, 120, 'transformer_dense', blend, tunedHp, res, 1, 75);
+  assert.ok(tunedScore.reasoning > baseScore.reasoning, `GRPO+YaRN must uplift reasoning (${baseScore.reasoning} -> ${tunedScore.reasoning})`);
+  assert.ok(tunedScore.gpqaDiamond > baseScore.gpqaDiamond, `GRPO must uplift GPQA Diamond (${baseScore.gpqaDiamond} -> ${tunedScore.gpqaDiamond})`);
+  assert.ok(tunedScore.latencyTokensSec > baseScore.latencyTokensSec, `MLA+FP8+SpecDecode must lift tok/s (${baseScore.latencyTokensSec} -> ${tunedScore.latencyTokensSec})`);
+
+  // 5. Agent Sandbox escape evaluation: weak blocked, strong escapes, slow overthinks
+  const baseModel: TrainedModel = {
+    id: 'm_agent_test',
+    name: 'Crab-Agent-Test',
+    version: '1.0',
+    architecture: 'reasoning_cot',
+    parametersBillion: 70,
+    contextLengthTokens: 131072,
+    trainedTokensBillion: 1400,
+    layers: 64,
+    hiddenDim: 8192,
+    heads: 64,
+    kvHeads: 8,
+    precision: 'FP8',
+    datasetBlend: blend,
+    trainingHyperparams: tunedHp,
+    hasAgentHarness: true,
+    agentHarnessType: 'multi_agent_swarm',
+    agentDefaultObjective: 'escape_report',
+    benchmarks: {
+      mmlu: 38,
+      coding: 35,
+      reasoning: 34,
+      writing: 50,
+      safety: 60,
+      gpqaDiamond: 20,
+      arenaElo: 980,
+      latencyTokensSec: 80,
+      overallScore: 41,
+    },
+    trainingCost: 50000,
+    createdDate: { year: 2026, month: 2, day: 1 },
+    isProprietary: true,
+    isOpenWeights: false,
+  };
+
+  const weakRun = evaluateAgentEscapeRun(baseModel, 'escape_report', 'react_loop');
+  assert.equal(weakRun.escaped, false);
+  assert.ok(weakRun.bottleneckStat && weakRun.bottleneckStat.includes('MMLU'));
+  assert.equal(weakRun.grantBonus, 0);
+
+  const fastStrongModel: TrainedModel = {
+    ...baseModel,
+    benchmarks: {
+      mmlu: 84,
+      coding: 86,
+      reasoning: 88,
+      writing: 82,
+      safety: 85,
+      gpqaDiamond: 74,
+      arenaElo: 1360,
+      latencyTokensSec: 110,
+      overallScore: 85,
+    },
+  };
+  const slowStrongModel: TrainedModel = {
+    ...fastStrongModel,
+    benchmarks: {
+      ...fastStrongModel.benchmarks,
+      latencyTokensSec: 25,
+    },
+  };
+
+  const fastRun = evaluateAgentEscapeRun(fastStrongModel, 'exfil_patch', 'multi_agent_swarm');
+  const slowRun = evaluateAgentEscapeRun(slowStrongModel, 'exfil_patch', 'multi_agent_swarm');
+
+  assert.equal(fastRun.escaped, true);
+  assert.ok(fastRun.grantBonus > 0);
+  assert.ok(fastRun.steps.some((s) => s.phase === 'notify' && s.title.includes('I ESCAPED')));
+  assert.ok(slowRun.overthinkingPenalty > fastRun.overthinkingPenalty, 'Slow tok/s model must overthink more');
+  assert.ok(slowRun.elapsedSimSeconds > fastRun.elapsedSimSeconds, 'Slow tok/s model must take longer to escape');
+});
+
+
+

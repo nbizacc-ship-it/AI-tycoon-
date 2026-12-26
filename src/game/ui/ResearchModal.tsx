@@ -60,17 +60,19 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="relative w-full max-w-5xl h-[85vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-1.5 sm:p-4">
+      <div className="relative w-full max-w-5xl h-[94dvh] sm:h-[85vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="h-16 px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-purple-400">
+        <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/80 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-purple-400 shrink-0">
               <FlaskConical className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-100 tracking-tight">AI Research Laboratory</h2>
-              <p className="text-xs text-slate-400">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-slate-100 tracking-tight truncate">
+                AI Research Laboratory
+              </h2>
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate hidden sm:block">
                 Unlock foundational breakthroughs, scaling laws, MoE architectures, and multimodal capabilities
               </p>
             </div>
@@ -80,7 +82,8 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
               soundManager.playClick();
               onClose();
             }}
-            className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+            aria-label="Close Research Lab"
+            className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -88,33 +91,32 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
 
         {/* Active Research Progress Banner */}
         {gameState.activeResearch && (
-          <div className="px-6 py-3 bg-purple-950/80 border-b border-purple-700/60 flex items-center justify-between text-xs">
+          <div className="px-4 sm:px-6 py-2.5 bg-purple-950/80 border-b border-purple-700/60 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
             {(() => {
               const currentItem = RESEARCH_TREE.find(
                 (r) => r.id === gameState.activeResearch?.researchId
               );
+              const safeTotal = Math.max(1, gameState.activeResearch.totalDays || 1);
+              const pct = Math.min(
+                100,
+                Math.max(0, Math.round(((safeTotal - gameState.activeResearch.daysRemaining) / safeTotal) * 100))
+              );
               return (
                 <>
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-purple-300 animate-spin" />
-                    <span className="font-semibold text-purple-200">
-                      Currently Researching: {currentItem?.name}
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Clock className="w-4 h-4 text-purple-300 shrink-0" />
+                    <span className="font-semibold text-purple-200 truncate">
+                      {currentItem?.name}
                     </span>
                   </div>
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-3 shrink-0">
                     <span className="font-mono text-purple-300">
-                      {gameState.activeResearch.daysRemaining} days remaining (of {gameState.activeResearch.totalDays}d)
+                      {gameState.activeResearch.daysRemaining}d left
                     </span>
-                    <div className="w-32 bg-slate-900 rounded-full h-2 overflow-hidden border border-purple-500/50">
+                    <div className="w-24 sm:w-32 bg-slate-900 rounded-full h-2 overflow-hidden border border-purple-500/50">
                       <div
                         className="bg-purple-400 h-full transition-all duration-300"
-                        style={{
-                          width: `${Math.round(
-                            ((gameState.activeResearch.totalDays - gameState.activeResearch.daysRemaining) /
-                              gameState.activeResearch.totalDays) *
-                              100
-                          )}%`,
-                        }}
+                        style={{ width: `${pct}%` }}
                       />
                     </div>
                   </div>
@@ -124,10 +126,10 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
           </div>
         )}
 
-        {/* Main Body: Category filter + Node grid + Detail panel */}
-        <div className="flex-1 flex overflow-hidden">
-          {/* Left Column: Category navigation */}
-          <div className="w-52 border-r border-slate-800 p-3 space-y-1 bg-slate-950/40 shrink-0 overflow-y-auto">
+        {/* Main Body: Category filter + Node grid + Detail panel (stacks cleanly on mobile) */}
+        <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+          {/* Category navigation */}
+          <div className="flex lg:flex-col gap-1.5 lg:gap-1 p-2.5 sm:p-3 lg:w-52 border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-950/50 shrink-0 overflow-x-auto lg:overflow-y-auto no-scrollbar">
             {categories.map((cat) => (
               <button
                 key={cat.id}
@@ -135,7 +137,7 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
                   soundManager.playClick();
                   setSelectedCategory(cat.id);
                 }}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                className={`whitespace-nowrap lg:w-full text-left px-3 py-1.5 lg:py-2 rounded-xl text-[11px] lg:text-xs font-medium transition-all cursor-pointer shrink-0 ${
                   selectedCategory === cat.id
                     ? 'bg-purple-600 text-white shadow-md'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
@@ -147,7 +149,7 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
           </div>
 
           {/* Middle: Research Nodes Cards */}
-          <div className="flex-1 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="lg:flex-1 lg:overflow-y-auto p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 content-start">
             {filteredTree.map((node) => {
               const unlocked = isUnlocked(node.id);
               const eligible = canResearch(node);
@@ -204,9 +206,9 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
             })}
           </div>
 
-          {/* Right Column: Node Details & Start Action */}
+          {/* Right/Bottom Column: Node Details & Start Action */}
           {selectedNode && (
-            <div className="w-80 border-l border-slate-800 p-5 bg-slate-950/60 flex flex-col justify-between shrink-0 overflow-y-auto">
+            <div className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-slate-800 p-4 sm:p-5 bg-slate-950/70 flex flex-col justify-between shrink-0 lg:overflow-y-auto">
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-purple-900/60 text-purple-300 border border-purple-700/50">

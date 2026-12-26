@@ -79,22 +79,24 @@ export const MarketingModal: React.FC<MarketingModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-5xl h-[88vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-1.5 sm:p-4">
+      <div className="relative w-full max-w-5xl h-[94dvh] sm:h-[88vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="h-16 px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/80 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-600 to-purple-600 border border-pink-400/40 flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+        <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/90 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-pink-600 to-purple-600 border border-pink-400/40 flex items-center justify-center text-white shadow-lg shrink-0">
               <Megaphone className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-white tracking-tight">Growth & Developer Marketing Studio</h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-pink-950 text-pink-300 border border-pink-700">
-                  Awareness: {gameState.brandAwareness}%
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                  Growth & Marketing
+                </h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-pink-950 text-pink-300 border border-pink-700 shrink-0">
+                  {gameState.brandAwareness}% Aware
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 hidden sm:block truncate">
                 Sponsor tech YouTubers, retain PR agencies, host global AI hackathons, and run viral campaigns
               </p>
             </div>
@@ -104,16 +106,17 @@ export const MarketingModal: React.FC<MarketingModalProps> = ({
               soundManager.playClick();
               onClose();
             }}
-            className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            aria-label="Close Marketing"
+            className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Main 2-Column Interface */}
-        <div className="flex-1 flex overflow-hidden">
+        {/* Main 2-Column Interface (stacks on mobile) */}
+        <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
           {/* Left Column: Channels List */}
-          <div className="w-1/2 border-r border-slate-800 overflow-y-auto p-6 space-y-3">
+          <div className="w-full lg:w-1/2 border-b lg:border-b-0 lg:border-r border-slate-800 lg:overflow-y-auto p-4 sm:p-6 space-y-3">
             <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
               Select Marketing Channel
             </h3>
@@ -158,7 +161,7 @@ export const MarketingModal: React.FC<MarketingModalProps> = ({
           </div>
 
           {/* Right Column: Campaign Customizer & Launch */}
-          <div className="w-1/2 bg-slate-950/70 p-6 flex flex-col justify-between overflow-y-auto">
+          <div className="w-full lg:w-1/2 bg-slate-950/70 p-4 sm:p-6 flex flex-col justify-between lg:overflow-y-auto">
             <div className="space-y-6">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-wider text-pink-400">Campaign Configuration</span>

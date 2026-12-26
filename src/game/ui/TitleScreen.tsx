@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { GameMode, SandboxConfig, EconomicDifficulty, OfficeTier } from '../simulation/types';
+import { SaveSummary } from '../simulation/storage';
 import { ENVIRONMENT_ASSETS } from '../world/assets';
 import { soundManager } from '../sound/audio';
 import { PWAInstallButton } from './PWAControls';
@@ -22,6 +23,7 @@ interface TitleScreenProps {
   ) => void;
   onContinueSaved?: () => void;
   hasSavedGame: boolean;
+  saveSummary?: SaveSummary | null;
   audioEnabled: boolean;
   onToggleAudio: () => void;
 }
@@ -30,6 +32,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartGame,
   onContinueSaved,
   hasSavedGame,
+  saveSummary,
   audioEnabled,
   onToggleAudio,
 }) => {
@@ -93,7 +96,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   };
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-slate-950 flex items-center justify-center select-none text-slate-100">
+    <div className="relative w-full h-full overflow-hidden bg-slate-950 flex items-center justify-center select-none text-slate-100 p-2 sm:p-4 pt-safe pb-safe">
       {/* 3D Key Art Backdrop */}
       <img
         src={ENVIRONMENT_ASSETS.titleHero}
@@ -103,25 +106,25 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/40" />
 
       {/* Main Content Modal Card */}
-      <div className="relative z-10 w-full max-w-2xl max-h-[95vh] overflow-y-auto p-6 sm:p-7 rounded-3xl bg-slate-900/95 border border-slate-700/80 shadow-2xl space-y-5">
+      <div className="relative z-10 w-full max-w-2xl max-h-[94dvh] overflow-y-auto p-4 sm:p-7 rounded-2xl sm:rounded-3xl bg-slate-900/95 border border-slate-700/80 shadow-2xl space-y-4 sm:space-y-5">
         {/* Title Emblem & Subtitle */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-semibold">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>2.5D Isometric Company Management Simulation</span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 text-[11px] sm:text-xs font-mono font-semibold">
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span>2.5D Isometric Company Simulation</span>
           </div>
 
-          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-white">
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
             AI TYCOON
           </h1>
 
-          <p className="text-sm text-slate-300 font-medium">
+          <p className="text-xs sm:text-sm text-slate-300 font-medium">
             Build the intelligence industry from garage GPU rig to frontier supercluster.
           </p>
         </div>
 
         {/* Campaign Selection */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => {
@@ -312,7 +315,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         )}
 
         {/* Inputs */}
-        <div className="grid grid-cols-2 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
             <label className="block text-slate-400 mb-1 font-medium">Company Name</label>
             <input
@@ -353,9 +356,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 soundManager.playSuccess();
                 onContinueSaved();
               }}
-              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer border border-slate-700 transition-colors"
+              className="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer border border-slate-700 transition-colors"
             >
-              Continue Saved Game
+              {saveSummary
+                ? `Continue — ${saveSummary.companyName} · ${saveSummary.dateLabel} · ${saveSummary.cashLabel}`
+                : 'Continue Saved Game'}
             </button>
           )}
 
@@ -363,8 +368,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         {/* Bottom Bar: Sound, Offline Zip & Control Hints */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
-          <span>Enter or Space to Start · 2.5D Isometric Engine</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
+          <span className="hidden sm:inline">2.5D Isometric AI Lab Simulation · Offline Ready</span>
+          <span className="sm:hidden">Offline Ready · Touch Enabled</span>
           <div className="flex items-center gap-3 shrink-0">
             <a
               href="/ai-tycoon-netlify.zip"

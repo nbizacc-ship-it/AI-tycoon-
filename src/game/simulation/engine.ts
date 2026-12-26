@@ -3,12 +3,14 @@ import {
   GameMode,
   GameDate,
   Employee,
+  EmployeeRole,
   TrainedModel,
   ActiveTrainingJob,
   GameNotification,
   SocialFeedItem,
   EmployeeResume,
   SandboxConfig,
+  BreakingHeadline,
 } from './types';
 import {
   FREELANCE_CONTRACTS,
@@ -28,6 +30,8 @@ import {
   generateRandomFreelanceContract,
   calculateTeamModifiers,
   syncFinancialEstimates,
+  EMPLOYEE_ROLE_META,
+  createBreakingHeadline,
 } from './rules';
 
 const UNIVERSITIES = [
@@ -80,17 +84,24 @@ const COUNTRIES = [
 export function generateCandidate(seed: number, year: number): Employee {
   const fName = FIRST_NAMES[seed % FIRST_NAMES.length];
   const lName = LAST_NAMES[(seed * 7) % LAST_NAMES.length];
-  const roles: Employee['role'][] = ['scientist', 'engineer', 'infrastructure', 'product', 'marketing'];
-  const role = roles[(seed * 3) % roles.length];
-  
-  const baseSalary =
-    role === 'scientist' ? 9800 :
-    role === 'engineer' ? 8500 :
-    role === 'infrastructure' ? 8000 :
-    role === 'product' ? 7500 : 6200;
-  
+  const roles: EmployeeRole[] = [
+    'scientist',
+    'engineer',
+    'infrastructure',
+    'product',
+    'marketing',
+    'ai_architect',
+    'finetune_expert',
+    'agent_engineer',
+    'safety_researcher',
+    'bizdev_sales',
+  ];
+  const role = roles[Math.abs(seed * 3 + Math.floor(seed / 2)) % roles.length];
+  const meta = EMPLOYEE_ROLE_META[role];
+  const baseSalary = meta.baseSalary;
+
   const yearDiff = Math.max(0, year - 2019);
-  const salary = Math.round(baseSalary * (1 + yearDiff * 0.08));
+  const salary = Math.round(baseSalary * (1 + yearDiff * 0.07));
 
   const productivity = 68 + ((seed * 13) % 28);
   const creativity = 62 + ((seed * 17) % 34);
@@ -99,18 +110,18 @@ export function generateCandidate(seed: number, year: number): Employee {
 
   const country = COUNTRIES[seed % COUNTRIES.length];
   const experienceYears = 3 + (seed % 9);
-  const age = 21 + (seed % 14);
+  const age = 22 + (seed % 14);
   const rating = Math.min(99, Math.max(72, Math.round((productivity * 0.4) + (creativity * 0.35) + (loyalty * 0.25))));
 
   const detailedBios = [
-    `Senior ${role} with a deep specialization in frontier distributed cluster training, kernel fusion, and alignment infrastructure. Prior to joining the talent market, spent ${experienceYears} years at ${PRIOR_COMPANIES[(seed * 3) % PRIOR_COMPANIES.length]} co-authoring scalable training runs and low-latency inference runtimes. Passionate about reproducible foundation research and algorithmic efficiency.`,
-    `Accomplished ${role} holding a ${role === 'scientist' ? 'Ph.D.' : 'Master\'s'} from ${UNIVERSITIES[seed % UNIVERSITIES.length]}. Built production-grade high-throughput token pipelines and automated RLHF/DPO evaluation harnesses. Known across the open-source community for authoring clean, modular PyTorch kernels and rigorous benchmark reproducibility.`,
-    `Frontier AI ${role} focused on multimodal reasoning, tensor parallelism, and extreme-scale context windows. Scaled GPU clusters from 64 nodes to 4,096 GPUs with zero uncaught gradient NaN explosions. Dedicated to clean systems architecture and high-velocity engineering execution.`,
+    `${meta.title} with ${experienceYears} years of hands-on AI industry leadership. ${meta.benefit}. Prior to entering the talent market, served at ${PRIOR_COMPANIES[(seed * 3) % PRIOR_COMPANIES.length]} shipping production systems at scale.`,
+    `Accomplished ${meta.title} holding a ${role === 'scientist' || role === 'safety_researcher' ? 'Ph.D.' : 'Master\'s'} from ${UNIVERSITIES[seed % UNIVERSITIES.length]}. Built automated pipelines for ${meta.autoAction.toLowerCase()} and rigorous benchmark reproducibility.`,
+    `Frontier ${meta.title} focused on autonomous excellence. ${meta.benefit}. Known for crisp execution across global teams and zero-downtime launches.`,
   ];
 
   const resume: EmployeeResume = {
     university: UNIVERSITIES[seed % UNIVERSITIES.length],
-    degree: role === 'scientist' ? 'Ph.D. in Computer Science (Machine Learning)' : 'M.S. in Electrical Engineering & Computer Science',
+    degree: role === 'scientist' || role === 'safety_researcher' ? 'Ph.D. in Computer Science (AI)' : 'M.S. in Electrical Engineering & CS',
     priorCompany: PRIOR_COMPANIES[(seed * 3) % PRIOR_COMPANIES.length],
     yearsExperience: experienceYears,
     country: country.name,
@@ -152,11 +163,20 @@ export function createInitialState(
   const initialDate: GameDate = { year: startYear, month: 1, day: 1 };
 
   const candidatePool: Employee[] = [
-    generateCandidate(12, startYear),
-    generateCandidate(34, startYear),
-    generateCandidate(56, startYear),
-    generateCandidate(78, startYear),
-  ];
+    { ...generateCandidate(12, startYear), role: 'marketing' as const },
+    { ...generateCandidate(34, startYear), role: 'ai_architect' as const },
+    { ...generateCandidate(56, startYear), role: 'finetune_expert' as const },
+    { ...generateCandidate(78, startYear), role: 'agent_engineer' as const },
+    generateCandidate(91, startYear),
+    generateCandidate(107, startYear),
+  ].map((c, i) => ({
+    ...c,
+    salaryMonthly: Math.round(EMPLOYEE_ROLE_META[c.role].baseSalary * (1 + Math.max(0, startYear - 2019) * 0.07)),
+    resume: {
+      ...c.resume,
+      bio: `${EMPLOYEE_ROLE_META[c.role].title}: ${EMPLOYEE_ROLE_META[c.role].benefit}. Former lead at ${PRIOR_COMPANIES[i % PRIOR_COMPANIES.length]}.`,
+    },
+  }));
 
   const initialFeed: SocialFeedItem[] = [
     {
@@ -245,6 +265,10 @@ export function createInitialState(
     officeTier: startingTier,
     economicDifficulty: sandboxConfig?.difficulty ?? 'standard',
     globalProductivityBonus: 0,
+    founderEquityPercent: 100,
+    completedFundingRounds: [],
+    coffeeBoostDaysRemaining: 0,
+    peakSubscribers: 0,
 
     freelanceContracts: [...FREELANCE_CONTRACTS],
     activeContract: null,
@@ -312,6 +336,10 @@ export function createInitialState(
 
     activeEventModal: null,
     resolvedEventIds: [],
+    pendingHeadline: null,
+    shownHeadlineIds: [],
+    headlineHistory: [],
+    sandboxRunsCount: 0,
 
     milestones: {
       firstFreelanceDone: mode === 'sandbox',
@@ -322,6 +350,7 @@ export function createInitialState(
       firstProductLaunched: false,
       officeUpgraded: mode === 'sandbox' && startingTier > 1,
       reachedOneMillionRevenue: false,
+      firstAgentEscape: false,
     },
 
     isGameOver: false,
@@ -360,11 +389,21 @@ export function tickSimulation(state: GameState): GameState {
     return state;
   }
 
-  const newState: GameState = JSON.parse(JSON.stringify(state));
+  const newState: GameState =
+    typeof structuredClone === 'function'
+      ? structuredClone(state)
+      : JSON.parse(JSON.stringify(state));
   const { newDate, isNewMonth } = advanceDate(newState.currentDate);
   newState.currentDate = newDate;
 
-  const teamMods = calculateTeamModifiers(newState.employees, newState.globalProductivityBonus ?? 0);
+  // Tick optional Espresso / Team Morale boost
+  const activeCoffeeBoost = (newState.coffeeBoostDaysRemaining || 0) > 0;
+  if (activeCoffeeBoost) {
+    newState.coffeeBoostDaysRemaining = Math.max(0, (newState.coffeeBoostDaysRemaining || 0) - 1);
+  }
+
+  const effectiveBonus = (newState.globalProductivityBonus ?? 0) + (activeCoffeeBoost ? 12 : 0);
+  const teamMods = calculateTeamModifiers(newState.employees || [], effectiveBonus);
 
   // 1. Progress Freelance Contract
   if (newState.activeContract) {
@@ -372,7 +411,7 @@ export function tickSimulation(state: GameState): GameState {
     if (newState.activeContract.daysRemaining <= 0) {
       const reward = newState.activeContract.payment;
       const rep = newState.activeContract.reputationGain;
-      newState.cash += reward;
+      if (!newState.infiniteCash) newState.cash += reward;
       newState.reputation = Math.min(100, newState.reputation + rep);
       newState.completedContractCount += 1;
       newState.milestones.firstFreelanceDone = true;
@@ -514,16 +553,26 @@ export function tickSimulation(state: GameState): GameState {
         ? researchers.reduce((a, b) => a + Math.min(110, b.productivity + bonus), 0) / researchers.length
         : Math.min(100, 72 + bonus);
 
-      const benchmarks = calculateBenchmarkScores(
+      const baseBench = calculateBenchmarkScores(
         job.parametersBillion,
         job.tokensBillion,
         job.architecture,
         job.datasetBlend,
         job.trainingHyperparams,
         newState.unlockedResearchIds,
-        researchers.length,
-        avgSkill
+        researchers.length + teamMods.architectCount,
+        avgSkill,
+        job.activeParametersBillion
       );
+      const benchmarks = {
+        ...baseBench,
+        safety: Math.min(99, baseBench.safety + teamMods.safetyBenchmarkBonus),
+        overallScore: Math.min(
+          99,
+          baseBench.overallScore + (teamMods.architectCount > 0 ? Math.min(4, teamMods.architectCount * 2) : 0)
+        ),
+        latencyTokensSec: Math.round(baseBench.latencyTokensSec * (1 + Math.min(0.3, teamMods.architectCount * 0.1))),
+      };
 
       const newModel: TrainedModel = {
         id: `model_${Date.now()}`,
@@ -546,17 +595,72 @@ export function tickSimulation(state: GameState): GameState {
         createdDate: newDate,
         isProprietary: true,
         isOpenWeights: false,
+        hasAgentHarness: !!job.hasAgentHarness,
+        agentHarnessType: job.hasAgentHarness ? (job.agentHarnessType || 'react_loop') : undefined,
+        agentDefaultObjective: job.hasAgentHarness ? (job.agentDefaultObjective || 'escape_report') : undefined,
+        fineTuneRuns: 0,
       };
 
       newState.trainedModels.push(newModel);
       newState.milestones.firstModelTrained = true;
       newState.reputation = Math.min(100, newState.reputation + Math.round(benchmarks.overallScore / 9));
 
+      const shown = newState.shownHeadlineIds || [];
+      if (!newState.pendingHeadline) {
+        if (benchmarks.overallScore >= 80 && !shown.includes('frontier_80')) {
+          const hl: BreakingHeadline = createBreakingHeadline({
+            id: 'frontier_80',
+            kicker: 'SPECIAL EDITION · BENCHMARK SHOCKER',
+            headline: `${newState.companyName.toUpperCase()} BREAKS 80+ FRONTIER BARRIER WITH ${newModel.name.toUpperCase()}`,
+            subheadline: `Independent evaluators confirm ${benchmarks.overallScore}/100 overall and ${benchmarks.arenaElo} Arena Elo — rivals scramble to respond.`,
+            body: `In a stunning announcement, ${newState.companyName} unveiled ${newModel.name} (${newModel.parametersBillion}B params), jumping into the global top tier of foundation models. Developer communities across GitHub and Hugging Face are already calling it a generational leap.`,
+            analystQuote: 'Few labs cross 80+ on independent suites without burning billions. This changes the entire competitive map.',
+            analystName: 'Kara Lin, Global AI Press',
+            source: 'Global AI Press',
+            date: newDate,
+            tone: 'breakthrough',
+            impacts: [
+              { label: 'Reputation', value: '+8%', positive: true },
+              { label: 'Brand Hype', value: '+14%', positive: true },
+              { label: 'Arena Elo', value: `${benchmarks.arenaElo}`, positive: true },
+            ],
+          });
+          newState.pendingHeadline = hl;
+          newState.shownHeadlineIds = [...shown, 'frontier_80'];
+          newState.headlineHistory = [hl, ...(newState.headlineHistory || [])].slice(0, 30);
+          newState.brandAwareness = Math.min(100, newState.brandAwareness + 14);
+          newState.isPaused = true;
+        } else if (newState.trainedModels.length === 1 && !shown.includes('first_model')) {
+          const hl: BreakingHeadline = createBreakingHeadline({
+            id: 'first_model',
+            kicker: 'TECH WIRE · NEW CHALLENGER',
+            headline: `${newState.companyName.toUpperCase()} TRAINS FIRST FOUNDATION MODEL: ${newModel.name.toUpperCase()}`,
+            subheadline: `A new lab enters the AI race scoring ${benchmarks.overallScore}/100 overall with ${newModel.parametersBillion}B parameters.`,
+            body: `${newState.founderName}'s fledgling lab has officially graduated from research experiments to trained neural weights. ${newModel.name} completed ${job.tokensBillion}B tokens with final validation perplexity ${job.validationPerplexity}.`,
+            analystQuote: 'Every giant in AI started with a single checkpoint on a glowing monitor. Keep an eye on them.',
+            analystName: 'TechChronicle Desk',
+            source: 'TechChronicle',
+            date: newDate,
+            tone: 'triumph',
+            impacts: [
+              { label: 'Reputation', value: `+${Math.round(benchmarks.overallScore / 9)}%`, positive: true },
+              { label: 'Brand Awareness', value: '+8%', positive: true },
+              { label: 'Score', value: `${benchmarks.overallScore}/100`, positive: true },
+            ],
+          });
+          newState.pendingHeadline = hl;
+          newState.shownHeadlineIds = [...shown, 'first_model'];
+          newState.headlineHistory = [hl, ...(newState.headlineHistory || [])].slice(0, 30);
+          newState.brandAwareness = Math.min(100, newState.brandAwareness + 8);
+          newState.isPaused = true;
+        }
+      }
+
       newState.notifications.unshift({
         id: `notif_train_done_${Date.now()}`,
         date: newDate,
         title: `Model Training Complete: ${job.modelName}`,
-        message: `Final Loss: ${job.currentLoss} (PPL: ${job.validationPerplexity}). Evaluation Suite: MMLU ${benchmarks.mmlu}%, Code ${benchmarks.coding}%, Arena Elo ${benchmarks.arenaElo}. Ready for production deployment!`,
+        message: `Final Loss: ${job.currentLoss} (PPL: ${job.validationPerplexity}). Evaluation Suite: MMLU ${benchmarks.mmlu}%, Code ${benchmarks.coding}%, Arena Elo ${benchmarks.arenaElo}.${newModel.hasAgentHarness ? ' Agent Sandbox Escape test unlocked!' : ''}`,
         type: 'success',
         read: false,
       });
@@ -568,7 +672,7 @@ export function tickSimulation(state: GameState): GameState {
         handle: `@${newState.companyName.toLowerCase().replace(/\s+/g, '')}`,
         avatarLetter: newState.companyName.substring(0, 2).toUpperCase(),
         avatarBg: 'bg-indigo-600',
-        content: `Unveiling ${job.modelName} (${job.parametersBillion}B params, ${job.architecture}, trained on ${job.tokensBillion}B tokens). Benchmarked at ${benchmarks.overallScore}/100 and ${benchmarks.arenaElo} Arena Elo!`,
+        content: `Unveiling ${job.modelName} (${job.parametersBillion}B params, ${job.architecture}, trained on ${job.tokensBillion}B tokens). Benchmarked at ${benchmarks.overallScore}/100 and ${benchmarks.arenaElo} Arena Elo!${newModel.hasAgentHarness ? ' Ships with autonomous AI Agent Harness.' : ''}`,
         tag: 'release',
         likes: 640 + Math.round(benchmarks.overallScore * 24),
         retweets: 180 + Math.round(benchmarks.overallScore * 8),
@@ -619,11 +723,11 @@ export function tickSimulation(state: GameState): GameState {
       prod.activeSubscribers = Math.max(0, prod.activeSubscribers);
     }
 
-    // Enterprise B2B licensing contract acquisition
+    // Enterprise B2B licensing contract acquisition (boosted by Sales VP)
     if (channel === 'enterprise_licensing' || channel === 'hybrid') {
-      const targetDeals = economics.enterpriseContractsTarget;
+      const targetDeals = Math.ceil(economics.enterpriseContractsTarget * teamMods.enterpriseDealMultiplier);
       const currentDeals = prod.enterpriseContracts || 0;
-      if (currentDeals < targetDeals && Math.random() < 0.08 * marketingMultiplier) {
+      if (currentDeals < targetDeals && Math.random() < 0.08 * marketingMultiplier * teamMods.enterpriseDealMultiplier) {
         prod.enterpriseContracts = currentDeals + 1;
       }
       const entPrice = prod.enterprisePriceMonthly || 8500;
@@ -637,13 +741,20 @@ export function tickSimulation(state: GameState): GameState {
       (Math.max(prod.activeSubscribers, 10) / Math.max(economics.subscribers, 10))
     ).toFixed(1);
 
+    const safeSubPrice = Number.isFinite(prod.monthlySubscriptionPrice) ? prod.monthlySubscriptionPrice : 0;
+    const safeApiPrice = Number.isFinite(prod.apiPricePerMillionTokens) ? prod.apiPricePerMillionTokens : 0;
     prod.monthlyServerCost = economics.monthlyServerCost;
     prod.operationalCostBreakdown = economics.operationalBreakdown;
     prod.monthlyRevenue = Math.round(
-      (prod.activeSubscribers * prod.monthlySubscriptionPrice) +
-      (prod.monthlyApiTokensMillion * prod.apiPricePerMillionTokens) +
+      (prod.activeSubscribers * safeSubPrice) +
+      (prod.monthlyApiTokensMillion * safeApiPrice) +
       (prod.enterpriseMonthlyRevenue || 0)
     );
+  }
+
+  const totalCurrentSubs = (newState.products || []).reduce((sum, p) => sum + (p.activeSubscribers || 0), 0);
+  if (totalCurrentSubs > (newState.peakSubscribers || 0)) {
+    newState.peakSubscribers = totalCurrentSubs;
   }
 
   // 5. Historical Events Trigger
@@ -688,18 +799,106 @@ export function tickSimulation(state: GameState): GameState {
 
     if (fin.totalRevenue >= 1000000) {
       newState.milestones.reachedOneMillionRevenue = true;
+      const shown = newState.shownHeadlineIds || [];
+      if (!newState.pendingHeadline && !shown.includes('mrr_1m')) {
+        const hl = createBreakingHeadline({
+          id: 'mrr_1m',
+          kicker: 'WALL STREET & SILICON VALLEY · SPECIAL REPORT',
+          headline: `${newState.companyName.toUpperCase()} CROSSES $1,000,000 IN MONTHLY REVENUE`,
+          subheadline: `From indie AI lab to $12M+ annualized run rate as enterprise and D2C demand surges.`,
+          body: `Audited monthly financials show ${newState.companyName} crossed $${fin.totalRevenue.toLocaleString()} MRR this month, cementing its position among the fastest-growing AI companies of the decade.`,
+          analystQuote: 'Investors are reportedly lining up around the block to lead the next funding round.',
+          analystName: 'Marc Horowitz, Venture Daily',
+          source: 'Financial Wire',
+          date: newDate,
+          tone: 'triumph',
+          impacts: [
+            { label: 'MRR', value: `$${(fin.totalRevenue / 1e6).toFixed(2)}M`, positive: true },
+            { label: 'ARR', value: `$${((fin.totalRevenue * 12) / 1e6).toFixed(1)}M`, positive: true },
+            { label: 'Reputation', value: '+6%', positive: true },
+          ],
+        });
+        newState.pendingHeadline = hl;
+        newState.shownHeadlineIds = [...shown, 'mrr_1m'];
+        newState.headlineHistory = [hl, ...(newState.headlineHistory || [])].slice(0, 30);
+        newState.reputation = Math.min(100, newState.reputation + 6);
+        newState.isPaused = true;
+      }
     }
 
-    // Refresh candidate pool each month with full resumes
+    // === AUTOMATED EMPLOYEE ROLE ACTIONS (MONTHLY) ===
+    // 1. Chief Marketer automates brand growth & fanbase visibility
+    if (teamMods.marketerCount > 0) {
+      const gain = Math.min(12, 3 * teamMods.marketerCount);
+      newState.brandAwareness = Math.min(100, newState.brandAwareness + gain);
+      newState.reputation = Math.min(100, newState.reputation + Math.min(3, teamMods.marketerCount));
+      newState.notifications.unshift({
+        id: `notif_auto_mkt_${Date.now()}`,
+        date: newDate,
+        title: 'Chief Marketer Auto-Campaign',
+        message: `Automated social launches & creator outreach boosted Brand Awareness +${gain}% (now ${newState.brandAwareness}%).`,
+        type: 'info',
+        read: false,
+      });
+    }
+
+    // 2. AI Architect & Fine-Tuning Expert automatically fine-tune released models & boost live benchmarks!
+    if ((teamMods.finetuneExpertCount > 0 || teamMods.architectCount > 0) && newState.trainedModels.length > 0) {
+      const targetModel = newState.trainedModels[newState.trainedModels.length - 1];
+      const deltaScore = teamMods.finetuneExpertCount > 0 ? 1 : 0;
+      const deltaSpeed = teamMods.architectCount > 0 ? 4 : 0;
+      targetModel.benchmarks = {
+        ...targetModel.benchmarks,
+        overallScore: Math.min(99, targetModel.benchmarks.overallScore + deltaScore),
+        reasoning: Math.min(99, targetModel.benchmarks.reasoning + (teamMods.finetuneExpertCount > 0 ? 1 : 0)),
+        coding: Math.min(99, targetModel.benchmarks.coding + (teamMods.finetuneExpertCount > 0 ? 1 : 0)),
+        arenaElo: Math.min(1550, targetModel.benchmarks.arenaElo + (teamMods.finetuneExpertCount > 0 ? 6 : 2)),
+        latencyTokensSec: Math.min(320, targetModel.benchmarks.latencyTokensSec + deltaSpeed),
+      };
+      targetModel.fineTuneRuns = (targetModel.fineTuneRuns || 0) + 1;
+      for (const prod of newState.products) {
+        if (prod.modelId === targetModel.id) {
+          prod.fineTuneCount = (prod.fineTuneCount || 0) + 1;
+          prod.userRating = Math.min(5.0, +(prod.userRating + 0.05).toFixed(2));
+          prod.churnRate = Math.max(0.01, +((prod.churnRate || 0.035) * 0.94).toFixed(3));
+        }
+      }
+      newState.notifications.unshift({
+        id: `notif_auto_ft_${Date.now()}`,
+        date: newDate,
+        title: `Auto Fine-Tune: ${targetModel.name}`,
+        message: `${teamMods.finetuneExpertCount > 0 ? 'Fine-Tuning Expert' : 'AI Architect'} ran automated optimization pass (+${deltaScore} score, +${deltaSpeed} tok/s, Elo ${targetModel.benchmarks.arenaElo}).`,
+        type: 'success',
+        read: false,
+      });
+    }
+
+    // 3. Infra & SRE Lead auto-services degraded hardware below 82%
+    if (teamMods.infraCostMultiplier < 1) {
+      for (const item of newState.hardwareInventory) {
+        if ((item.healthPercent ?? 100) < 82) {
+          item.healthPercent = Math.min(100, (item.healthPercent ?? 100) + 12);
+        }
+      }
+    }
+
+    // 4. Refresh candidate pool each month with full resumes (spanning all 10 functional roles!)
     newState.candidatePool = [
       generateCandidate(newDate.year * 100 + newDate.month * 10 + 1, newDate.year),
       generateCandidate(newDate.year * 100 + newDate.month * 10 + 2, newDate.year),
       generateCandidate(newDate.year * 100 + newDate.month * 10 + 3, newDate.year),
       generateCandidate(newDate.year * 100 + newDate.month * 10 + 4, newDate.year),
+      generateCandidate(newDate.year * 100 + newDate.month * 10 + 5, newDate.year),
+      generateCandidate(newDate.year * 100 + newDate.month * 10 + 6, newDate.year),
     ];
 
-    if (newState.officeTier <= 2) {
-      newState.freelanceContracts = [...FREELANCE_CONTRACTS];
+    if (newState.officeTier <= 2 && newState.freelanceContracts.length < 3) {
+      const existingIds = new Set(newState.freelanceContracts.map((c) => c.id));
+      for (const baseContract of FREELANCE_CONTRACTS) {
+        if (!existingIds.has(baseContract.id)) {
+          newState.freelanceContracts.push(baseContract);
+        }
+      }
     }
 
     const insolvencyFloor =
@@ -837,6 +1036,14 @@ export function tickSimulation(state: GameState): GameState {
       const weight = comp.latestModelScore * (comp.foundedYear <= newDate.year ? 1 : 0.2);
       comp.marketSharePercent = +((weight / totalRawWeight) * remainingMarket).toFixed(1);
     }
+  }
+
+  // Bound feed & notifications so long campaigns stay fast and fit localStorage
+  if (newState.notifications.length > 60) {
+    newState.notifications = newState.notifications.slice(0, 60);
+  }
+  if (newState.socialFeed.length > 60) {
+    newState.socialFeed = newState.socialFeed.slice(0, 60);
   }
 
   return syncFinancialEstimates(newState);

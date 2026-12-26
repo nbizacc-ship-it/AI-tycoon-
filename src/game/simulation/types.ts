@@ -126,6 +126,58 @@ export interface TrainingHyperparameters {
   pipelineParallelism: number; // PP
   precision: 'BF16' | 'FP16' | 'FP8' | 'INT8';
   activation: 'SwiGLU' | 'GeLU' | 'SiLU';
+  // Deeper model-making & fine-tuning controls
+  lrSchedule?: 'cosine' | 'wsd' | 'linear';
+  attentionType?: 'mha' | 'gqa' | 'mla';
+  ropeScaling?: 'standard' | 'yarn' | 'ntk';
+  dropout?: number;
+  alignmentMethod?: 'none' | 'sft' | 'rlhf' | 'dpo' | 'grpo';
+  sftFocus?: 'general' | 'reasoning' | 'coding' | 'enterprise';
+  loraRank?: 'r16' | 'r64' | 'r128' | 'full';
+  exportQuant?: 'bf16' | 'fp8' | 'int4_awq';
+  speculativeDecoding?: boolean;
+}
+
+export type AgentHarnessType = 'react_loop' | 'planner_critic' | 'multi_agent_swarm';
+export type AgentEscapeObjective = 'escape_report' | 'root_priv' | 'exfil_patch';
+
+export interface AgentEscapeStep {
+  id: string;
+  phase: 'boot' | 'explore' | 'search' | 'think' | 'code' | 'exploit' | 'notify' | 'blocked' | 'timeout';
+  title: string;
+  detail: string;
+  command?: string;
+  durationMs: number;
+  targetIcon: 'computer' | 'system32' | 'logs' | 'network' | 'notes' | 'terminal' | 'webhook';
+  succeeded: boolean;
+}
+
+export interface AgentEscapeResult {
+  objective: AgentEscapeObjective;
+  escaped: boolean;
+  elapsedSimSeconds: number;
+  overthinkingPenalty: number;
+  overallChancePct: number;
+  bottleneckStat?: string;
+  summary: string;
+  reputationDelta: number;
+  grantBonus: number;
+  date: GameDate;
+  steps: AgentEscapeStep[];
+}
+
+export interface BreakingHeadline {
+  id: string;
+  kicker: string;
+  headline: string;
+  subheadline: string;
+  body: string;
+  analystQuote: string;
+  analystName: string;
+  source: string;
+  date: GameDate;
+  tone: 'triumph' | 'warning' | 'breakthrough' | 'market';
+  impacts: { label: string; value: string; positive: boolean }[];
 }
 
 export interface ModelBenchmarks {
@@ -166,6 +218,11 @@ export interface TrainedModel {
   openSourceDownloads?: number;
   isHostedOnServer?: boolean;
   hostingTier?: 'owned_cluster' | 'cloud_serverless';
+  hasAgentHarness?: boolean;
+  agentHarnessType?: AgentHarnessType;
+  agentDefaultObjective?: AgentEscapeObjective;
+  fineTuneRuns?: number;
+  lastEscapeResult?: AgentEscapeResult;
 }
 
 export interface ActiveTrainingJob {
@@ -202,6 +259,9 @@ export interface ActiveTrainingJob {
   checkpointsSaved: number[];
   hadLossSpike: boolean;
   status: 'training' | 'validating' | 'completed' | 'failed';
+  hasAgentHarness?: boolean;
+  agentHarnessType?: AgentHarnessType;
+  agentDefaultObjective?: AgentEscapeObjective;
 }
 
 export type ProductCategory = 'chatbot' | 'api' | 'coding_assistant' | 'image_gen' | 'enterprise_agent';
@@ -284,10 +344,22 @@ export interface EmployeeResume {
   bio: string;
 }
 
+export type EmployeeRole =
+  | 'scientist'
+  | 'engineer'
+  | 'infrastructure'
+  | 'product'
+  | 'marketing'
+  | 'ai_architect'
+  | 'finetune_expert'
+  | 'agent_engineer'
+  | 'safety_researcher'
+  | 'bizdev_sales';
+
 export interface Employee {
   id: string;
   name: string;
-  role: 'scientist' | 'engineer' | 'infrastructure' | 'product' | 'marketing';
+  role: EmployeeRole;
   avatarSeed: number; // deterministic seed for procedural SVG avatar
   avatarIndex: number; // 0: Maya, 1: Alex, 2: Sarah, 3: David or seed fallback
   salaryMonthly: number;
@@ -298,6 +370,7 @@ export interface Employee {
   resume: EmployeeResume;
   assignedSeatIndex?: number;
   status: 'working' | 'training' | 'break' | 'discussing';
+  currentTaskLabel?: string;
 }
 
 export interface CompetitorCompany {
@@ -442,6 +515,7 @@ export interface GithubRepo {
   commitsCount: number;
   openIssues: number;
   isOpenWeights?: boolean;
+  isOpenSource?: boolean;
 }
 
 export interface HistoricalEvent {
@@ -554,6 +628,15 @@ export interface GameState {
   globalProductivityBonus?: number;
   economicDifficulty?: EconomicDifficulty;
   infiniteCash?: boolean;
+  founderEquityPercent?: number;
+  completedFundingRounds?: string[];
+  coffeeBoostDaysRemaining?: number;
+  peakSubscribers?: number;
+  lastSavedAt?: string;
+  pendingHeadline?: BreakingHeadline | null;
+  shownHeadlineIds?: string[];
+  headlineHistory?: BreakingHeadline[];
+  sandboxRunsCount?: number;
   milestones: {
     firstFreelanceDone: boolean;
     companyIncorporated: boolean;
@@ -564,5 +647,6 @@ export interface GameState {
     officeUpgraded: boolean;
     reachedOneMillionRevenue: boolean;
     firstOpenSourceRelease?: boolean;
+    firstAgentEscape?: boolean;
   };
 }

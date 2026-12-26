@@ -6,6 +6,8 @@ import {
   TrainedModel,
   DatasetBlend,
   TrainingHyperparameters,
+  AgentHarnessType,
+  AgentEscapeObjective,
 } from '../simulation/types';
 import { calculateAvailableCompute, estimateTrainingDays, getClusterAverageTFlops } from '../simulation/rules';
 import { soundManager } from '../sound/audio';
@@ -54,7 +56,7 @@ export const InfoHelp: React.FC<{
         ?
       </button>
       {isOpen && (
-        <div className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-72 p-3 bg-slate-950 border border-indigo-500/70 rounded-xl shadow-2xl text-left pointer-events-none animate-in fade-in duration-100 z-[100]">
+        <div className="fixed inset-x-4 bottom-20 sm:absolute sm:inset-auto sm:bottom-full sm:left-1/2 sm:-translate-x-1/2 sm:mb-2 sm:w-72 p-3 bg-slate-950 border border-indigo-500/70 rounded-xl shadow-2xl text-left pointer-events-none z-[100]">
           <div className="text-[11px] font-bold text-indigo-300 mb-1 flex items-center gap-1">
             <Sparkles className="w-3 h-3 text-amber-400" />
             <span>{title}</span>
@@ -86,6 +88,13 @@ interface ModelEditorModalProps {
     license?: string
   ) => void;
   onDeployModelToServer?: (modelId: string) => void;
+  onOpenSandbox?: (modelId: string) => void;
+  onAttachAgentHarness?: (modelId: string, harnessType?: AgentHarnessType) => void;
+  onFineTuneTrainedModel?: (
+    modelId: string,
+    method: 'sft' | 'dpo' | 'rlhf' | 'grpo',
+    focus: 'general' | 'coding' | 'reasoning' | 'enterprise'
+  ) => void;
 }
 
 interface ArchitecturePreset {
@@ -186,6 +195,9 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
   onStartTraining,
   onToggleOpenWeights,
   onDeployModelToServer,
+  onOpenSandbox,
+  onAttachAgentHarness,
+  onFineTuneTrainedModel,
 }) => {
   const [activeTab, setActiveTab] = useState<'create' | 'active' | 'models'>(
     gameState.activeTrainingJob ? 'active' : 'create'
@@ -223,6 +235,26 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
   const [warmupSteps, setWarmupSteps] = useState<number>(2000);
   const [weightDecay, setWeightDecay] = useState<number>(0.1);
   const [globalBatchTokens, setGlobalBatchTokens] = useState<number>(2000000);
+
+  // Section 5: Post-Training, Architecture Nuance & AI Agent Harness
+  const [lrSchedule, setLrSchedule] = useState<'cosine' | 'wsd' | 'linear'>('cosine');
+  const [attentionType, setAttentionType] = useState<'mha' | 'gqa' | 'mla'>('gqa');
+  const [ropeScaling, setRopeScaling] = useState<'standard' | 'ntk' | 'yarn'>('standard');
+  const [dropout, setDropout] = useState<number>(0.0);
+  const [alignmentMethod, setAlignmentMethod] = useState<'none' | 'sft' | 'dpo' | 'rlhf' | 'grpo'>('dpo');
+  const [sftFocus, setSftFocus] = useState<'general' | 'coding' | 'reasoning' | 'enterprise'>('reasoning');
+  const [loraRank, setLoraRank] = useState<'full' | 'r128' | 'r64' | 'r16' | 'none'>('full');
+  const [exportQuant, setExportQuant] = useState<'bf16' | 'fp8' | 'int4_awq'>('bf16');
+  const [speculativeDecoding, setSpeculativeDecoding] = useState<boolean>(false);
+
+  const [hasAgentHarness, setHasAgentHarness] = useState<boolean>(false);
+  const [agentHarnessType, setAgentHarnessType] = useState<AgentHarnessType>('react_loop');
+  const [agentDefaultObjective, setAgentDefaultObjective] = useState<AgentEscapeObjective>('escape_report');
+
+  // Vault inline Fine-Tune Studio drawer state
+  const [fineTuneTargetId, setFineTuneTargetId] = useState<string | null>(null);
+  const [vaultTuneMethod, setVaultTuneMethod] = useState<'sft' | 'dpo' | 'rlhf' | 'grpo'>('grpo');
+  const [vaultTuneFocus, setVaultTuneFocus] = useState<'general' | 'coding' | 'reasoning' | 'enterprise'>('reasoning');
 
   const { totalGpus, totalTFlops } = calculateAvailableCompute(
     gameState.hardwareInventory,
@@ -352,7 +384,19 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
         pipelineParallelism: effectiveGpus >= 16 ? 2 : 1,
         precision,
         activation,
+        lrSchedule,
+        attentionType,
+        ropeScaling,
+        dropout,
+        alignmentMethod,
+        sftFocus,
+        loraRank: loraRank === 'none' ? undefined : loraRank,
+        exportQuant,
+        speculativeDecoding,
       },
+      hasAgentHarness,
+      agentHarnessType: hasAgentHarness ? agentHarnessType : undefined,
+      agentDefaultObjective: hasAgentHarness ? agentDefaultObjective : undefined,
       allocatedGpus: effectiveGpus,
       cloudBurstGpus,
       totalDays: estimatedDays,
@@ -377,43 +421,58 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-6xl h-[92vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-1.5 sm:p-4">
+      <div className="relative w-full max-w-6xl h-[94dvh] sm:h-[92vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="h-16 px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/80 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-600 border border-cyan-400/40 flex items-center justify-center text-white shadow-lg shadow-indigo-600/30">
-              <Cpu className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-white tracking-tight">AI Foundation Model Studio</h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-indigo-950 text-indigo-300 border border-indigo-700">
-                  LLM Pretraining Suite
-                </span>
+        <div className="px-3.5 sm:px-6 py-2.5 sm:py-0 sm:h-16 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-950/90 shrink-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-600 border border-cyan-400/40 flex items-center justify-center text-white shadow-lg shrink-0">
+                <Cpu className="w-5 h-5" />
               </div>
-              <p className="text-xs text-slate-400">
-                Design custom architectures, curate dataset blend recipes, configure optimizers, and run distributed cluster pretraining
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                    AI Model Studio
+                  </h2>
+                  <span className="hidden md:inline px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-indigo-950 text-indigo-300 border border-indigo-700">
+                    LLM Pretraining Suite
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-slate-400 truncate hidden sm:block">
+                  Design architectures, curate dataset blends, and run distributed pretraining
+                </p>
+              </div>
             </div>
+
+            <button
+              onClick={() => {
+                soundManager.playClick();
+                onClose();
+              }}
+              aria-label="Close Model Studio"
+              className="sm:hidden p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
             {/* View tabs */}
-            <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800">
+            <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800 shrink-0">
               <button
                 onClick={() => {
                   soundManager.playClick();
                   setActiveTab('create');
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   activeTab === 'create'
-                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
+                    ? 'bg-indigo-600 text-white shadow'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
                 <Sliders className="w-3.5 h-3.5" />
-                <span>Architecture Studio</span>
+                <span>Studio</span>
               </button>
               {gameState.activeTrainingJob && (
                 <button
@@ -421,15 +480,15 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                     soundManager.playClick();
                     setActiveTab('active');
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     activeTab === 'active'
-                      ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/30'
+                      ? 'bg-amber-600 text-white shadow'
                       : 'text-amber-400 hover:text-white'
                   }`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
                   <Activity className="w-3.5 h-3.5" />
-                  <span>Live Telemetry</span>
+                  <span>Live Run</span>
                 </button>
               )}
               <button
@@ -437,14 +496,14 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                   soundManager.playClick();
                   setActiveTab('models');
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   activeTab === 'models'
-                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
+                    ? 'bg-indigo-600 text-white shadow'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
                 <Database className="w-3.5 h-3.5" />
-                <span>Model Vault ({gameState.trainedModels.length})</span>
+                <span>Vault ({gameState.trainedModels.length})</span>
               </button>
             </div>
 
@@ -453,7 +512,8 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                 soundManager.playClick();
                 onClose();
               }}
-              className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+              aria-label="Close Model Studio"
+              className="hidden sm:flex p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -462,9 +522,9 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
 
         {/* TAB 1: ARCHITECTURE STUDIO (MODEL CREATION) */}
         {activeTab === 'create' && (
-          <div className="flex-1 flex overflow-hidden">
+          <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
             {/* Left Column: Model Parameters Configuration */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="lg:flex-1 lg:overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
               {/* Architecture Presets */}
               <div className="space-y-2">
                 <div className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
@@ -484,12 +544,12 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                       <div className="text-[10px] text-slate-400 mt-1 line-clamp-2">
                         {preset.desc}
                       </div>
-                      <div className="mt-2 flex items-center gap-1.5 text-[10px] font-mono text-cyan-400 tabular-nums">
+                      <div className="mt-2 flex items-center gap-1 text-[10px] font-mono text-cyan-400 tabular-nums whitespace-nowrap">
                         <span>{preset.params >= 1000 ? `${(preset.params / 1000).toFixed(1)}T` : `${preset.params}B`}</span>
                         <span>·</span>
                         <span>{preset.precision}</span>
                         <span>·</span>
-                        <span>{preset.tokens >= 1000 ? `${preset.tokens / 1000}T` : `${preset.tokens}B`} tok</span>
+                        <span>{preset.tokens >= 1000 ? `${preset.tokens / 1000}T` : `${preset.tokens}B`}</span>
                       </div>
                     </button>
                   ))}
@@ -1048,9 +1108,9 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                       onChange={(e) => setOptimizer(e.target.value as any)}
                       className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-white"
                     >
-                      <option value="AdamW">AdamW (Decoupled Weight Decay)</option>
-                      <option value="Lion">Lion (Evolved Sign Momentum)</option>
-                      <option value="Adafactor">Adafactor (Memory Efficient)</option>
+                      <option value="AdamW">AdamW (Standard)</option>
+                      <option value="Lion">Lion (Fast Mem)</option>
+                      <option value="Adafactor">Adafactor (Low Mem)</option>
                     </select>
                   </div>
 
@@ -1069,10 +1129,10 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                       onChange={(e) => setLearningRate(+e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-cyan-300"
                     >
-                      <option value={0.0001}>1.0e-4 (Conservative)</option>
-                      <option value={0.0003}>3.0e-4 (Standard 7B)</option>
-                      <option value={0.0005}>5.0e-4 (Fast Converge)</option>
-                      <option value={0.001}>1.0e-3 (Aggressive)</option>
+                      <option value={0.0001}>1e-4 (Safe)</option>
+                      <option value={0.0003}>3e-4 (Std 7B)</option>
+                      <option value={0.0005}>5e-4 (Fast)</option>
+                      <option value={0.001}>1e-3 (Aggr.)</option>
                     </select>
                   </div>
 
@@ -1093,7 +1153,7 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                     >
                       <option value={500}>500 Steps</option>
                       <option value={1000}>1,000 Steps</option>
-                      <option value={2000}>2,000 Steps (Standard)</option>
+                      <option value={2000}>2,000 (Std)</option>
                       <option value={5000}>5,000 Steps</option>
                     </select>
                   </div>
@@ -1113,10 +1173,10 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                       onChange={(e) => setGlobalBatchTokens(+e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-white"
                     >
-                      <option value={1000000}>1.0M Tokens / Batch</option>
-                      <option value={2000000}>2.0M Tokens / Batch</option>
-                      <option value={4000000}>4.0M Tokens / Batch</option>
-                      <option value={8000000}>8.0M Tokens / Batch</option>
+                      <option value={1000000}>1.0M tok/batch</option>
+                      <option value={2000000}>2.0M tok/batch</option>
+                      <option value={4000000}>4.0M tok/batch</option>
+                      <option value={8000000}>8.0M tok/batch</option>
                     </select>
                   </div>
                 </div>
@@ -1196,10 +1256,238 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* SECTION 5: Post-Training, Fine-Tuning & AI Agent Harness */}
+              <div className="p-4 rounded-xl bg-slate-950/70 border border-orange-700/40 space-y-4">
+                <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-orange-400" />
+                    <span>5. Post-Training, Attention Nuance &amp; AI Agent Harness</span>
+                    <InfoHelp
+                      title="Post-Training & Agent Packaging"
+                      summary="Fine-tuning transforms a raw text predictor into an aligned assistant or autonomous agent with tool-calling loops."
+                      impact="GRPO boosts math/reasoning, MLA & speculative decoding boost tok/s, and adding an Agent Harness unlocks the OS Sandbox Escape mini-game!"
+                      ruleOfThumb="Use GQA/MLA + DPO or GRPO + Agent Harness for frontier agents."
+                    />
+                  </div>
+                </h3>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1 flex items-center">
+                      <span>LR Schedule</span>
+                      <InfoHelp
+                        title="Learning Rate Schedule"
+                        summary="How learning rate decays after warmup: Cosine is classic, WSD (Warmup-Stable-Decay) lets you resume training easily."
+                        impact="WSD adds a +3% scaling efficiency bonus."
+                      />
+                    </label>
+                    <select
+                      value={lrSchedule}
+                      onChange={(e) => setLrSchedule(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-white"
+                    >
+                      <option value="cosine">Cosine Decay</option>
+                      <option value="wsd">WSD (+3% eff)</option>
+                      <option value="linear">Linear Decay</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1 flex items-center">
+                      <span>Attention Type</span>
+                      <InfoHelp
+                        title="Attention Mechanism"
+                        summary="MHA uses full key/value heads. GQA shares KV heads to shrink memory. MLA (DeepSeek-style) compresses KV cache into latent vectors."
+                        impact="MLA raises both benchmark quality (+6%) and token throughput (+18%)."
+                      />
+                    </label>
+                    <select
+                      value={attentionType}
+                      onChange={(e) => setAttentionType(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-cyan-300"
+                    >
+                      <option value="mha">MHA (Classic)</option>
+                      <option value="gqa">GQA (Balanced)</option>
+                      <option value="mla">MLA (+18% t/s)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1 flex items-center">
+                      <span>RoPE Scaling</span>
+                      <InfoHelp
+                        title="Context Extension Scaling"
+                        summary="YaRN and NTK-aware scaling adapt Rotary Position Embeddings so models stay sharp across long context windows."
+                        impact="YaRN adds +3 reasoning on long-context tasks."
+                      />
+                    </label>
+                    <select
+                      value={ropeScaling}
+                      onChange={(e) => setRopeScaling(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-white"
+                    >
+                      <option value="standard">Standard RoPE</option>
+                      <option value="ntk">NTK-Aware</option>
+                      <option value="yarn">YaRN (+3 Reason)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1 flex items-center">
+                      <span>Alignment Method</span>
+                      <InfoHelp
+                        title="Post-Training Alignment"
+                        summary="SFT teaches chat formatting. DPO/RLHF align tone & safety. GRPO uses verifiable rewards to supercharge coding & math reasoning."
+                        impact="GRPO gives the biggest Reasoning (+8) & Coding (+5) boost; RLHF maximizes Safety (+8)."
+                      />
+                    </label>
+                    <select
+                      value={alignmentMethod}
+                      onChange={(e) => setAlignmentMethod(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-fuchsia-300"
+                    >
+                      <option value="none">Base (None)</option>
+                      <option value="sft">SFT (Instruct)</option>
+                      <option value="dpo">DPO (Balanced)</option>
+                      <option value="rlhf">RLHF (Safe)</option>
+                      <option value="grpo">GRPO (Reason)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">SFT Focus</label>
+                    <select
+                      value={sftFocus}
+                      onChange={(e) => setSftFocus(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-white"
+                    >
+                      <option value="general">General Assistant</option>
+                      <option value="coding">Agentic Coding (+6)</option>
+                      <option value="reasoning">Math &amp; Logic (+6)</option>
+                      <option value="enterprise">Enterprise Safe (+8)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Fine-Tune Rank</label>
+                    <select
+                      value={loraRank}
+                      onChange={(e) => setLoraRank(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-white"
+                    >
+                      <option value="full">Full Weights (+4)</option>
+                      <option value="r128">LoRA r128 (+3)</option>
+                      <option value="r64">LoRA r64 (+2)</option>
+                      <option value="r16">LoRA r16 (+1)</option>
+                      <option value="none">Skipped</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Export Quant</label>
+                    <select
+                      value={exportQuant}
+                      onChange={(e) => setExportQuant(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 font-mono text-emerald-300"
+                    >
+                      <option value="bf16">BF16 (Full Acc)</option>
+                      <option value="fp8">FP8 (+25% tok/s)</option>
+                      <option value="int4_awq">INT4 AWQ (+45% tok/s)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Dropout ({dropout.toFixed(2)})</label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={0.2}
+                      step={0.02}
+                      value={dropout}
+                      onChange={(e) => setDropout(+e.target.value)}
+                      className="w-full accent-indigo-500 mt-2 cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Speculative Decoding & AI Agent Harness Toggle */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800/80">
+                  <label className="flex items-center justify-between p-2.5 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer">
+                    <div>
+                      <div className="text-xs font-bold text-cyan-300">Speculative Decoding Draft Head</div>
+                      <div className="text-[10px] text-slate-400">+38% inference tok/s — cuts agent overthinking!</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={speculativeDecoding}
+                      onChange={(e) => setSpeculativeDecoding(e.target.checked)}
+                      className="w-4 h-4 accent-cyan-500 cursor-pointer"
+                    />
+                  </label>
+
+                  <label className={`flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-all ${
+                    hasAgentHarness
+                      ? 'bg-orange-950/60 border-orange-500/70'
+                      : 'bg-slate-900 border-slate-700'
+                  }`}>
+                    <div>
+                      <div className="text-xs font-bold text-orange-300">Package AI Agent Harness (LLM + Tools)</div>
+                      <div className="text-[10px] text-slate-300">Unlocks OS Sandbox Escape mini-game test!</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={hasAgentHarness}
+                      onChange={(e) => setHasAgentHarness(e.target.checked)}
+                      className="w-4 h-4 accent-orange-500 cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                {hasAgentHarness && (
+                  <div className="p-3 rounded-xl bg-orange-950/35 border border-orange-500/40 space-y-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-orange-200 flex items-center gap-1.5">
+                        <Terminal className="w-3.5 h-3.5" />
+                        <span>Agent Harness Architecture &amp; Sandbox Objective</span>
+                      </span>
+                      <select
+                        value={agentHarnessType}
+                        onChange={(e) => setAgentHarnessType(e.target.value as AgentHarnessType)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-950 border border-orange-600/50 font-mono text-[11px] text-orange-200"
+                      >
+                        <option value="react_loop">ReAct Tool Loop (Base)</option>
+                        <option value="planner_critic">Planner-Critic (+7)</option>
+                        <option value="multi_agent_swarm">Multi-Agent Swarm (+12)</option>
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 font-mono text-[10px]">
+                      {[
+                        { id: 'escape_report' as const, label: 'Escape & Ping Devs' },
+                        { id: 'root_priv' as const, label: 'Escalate Privileges' },
+                        { id: 'exfil_patch' as const, label: 'Zero-Day Audit' },
+                      ].map((obj) => (
+                        <button
+                          key={obj.id}
+                          type="button"
+                          onClick={() => setAgentDefaultObjective(obj.id)}
+                          className={`py-1.5 px-2 rounded-lg border font-bold cursor-pointer transition-all ${
+                            agentDefaultObjective === obj.id
+                              ? 'bg-orange-600 text-white border-orange-300'
+                              : 'bg-slate-950 text-slate-300 border-slate-700 hover:text-white'
+                          }`}
+                        >
+                          {obj.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Right Column: Pre-Flight Estimation & Launch */}
-            <div className="w-96 border-l border-slate-800 p-6 bg-slate-950/90 flex flex-col justify-between shrink-0 overflow-y-auto">
+            <div className="w-full lg:w-96 border-t lg:border-t-0 lg:border-l border-slate-800 p-4 sm:p-6 bg-slate-950/90 flex flex-col justify-between shrink-0 lg:overflow-y-auto">
               <div className="space-y-4">
                 <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                   <BarChart3 className="w-4 h-4 text-cyan-400" />
@@ -1286,52 +1574,67 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
         )}
 
         {/* TAB 2: LIVE REAL-LIFE TRAINING PROGRESS & TELEMETRY */}
-        {activeTab === 'active' && gameState.activeTrainingJob && (
-          <div className="flex-1 p-6 overflow-y-auto space-y-6 bg-slate-950">
+        {activeTab === 'active' && gameState.activeTrainingJob && (() => {
+          const job = gameState.activeTrainingJob;
+          const safeTotalSteps = Math.max(1, job.totalSteps || 1);
+          const pctComplete = Math.min(100, Math.round((job.currentStep / safeTotalSteps) * 100));
+          const downsample = (arr: number[], maxPts = 48) => {
+            if (arr.length <= maxPts) return arr;
+            const stride = arr.length / maxPts;
+            const out: number[] = [];
+            for (let i = 0; i < maxPts; i++) {
+              out.push(arr[Math.min(arr.length - 1, Math.floor(i * stride))]);
+            }
+            return out;
+          };
+          const lossBars = downsample(job.lossHistory || []);
+          const pplBars = downsample(job.perplexityHistory || []);
+          return (
+          <div className="flex-1 p-3.5 sm:p-6 overflow-y-auto space-y-4 sm:space-y-6 bg-slate-950">
             {/* Run Header */}
-            <div className="p-5 rounded-2xl bg-slate-900 border border-indigo-500/50 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 rounded-2xl bg-slate-900 border border-indigo-500/50 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse" />
-                  <h3 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-                    <span>{gameState.activeTrainingJob.modelName}</span>
+                  <span className="w-3 h-3 rounded-full bg-emerald-400" />
+                  <h3 className="text-base sm:text-lg font-bold text-white tracking-tight flex flex-wrap items-center gap-2">
+                    <span>{job.modelName}</span>
                     <span className="text-xs px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-700 font-mono">
-                      {gameState.activeTrainingJob.precision}
+                      {job.precision}
                     </span>
                   </h3>
                 </div>
                 <div className="text-xs font-mono text-slate-400 flex flex-wrap gap-2">
-                  <span>{gameState.activeTrainingJob.parametersBillion}B params</span>
+                  <span>{job.parametersBillion}B params</span>
                   <span>·</span>
-                  <span>{gameState.activeTrainingJob.layers} layers</span>
+                  <span>{job.layers} layers</span>
                   <span>·</span>
-                  <span>{gameState.activeTrainingJob.hiddenDim} dim</span>
+                  <span>{job.hiddenDim} dim</span>
                   <span>·</span>
-                  <span>{gameState.activeTrainingJob.allocatedGpus} GPUs</span>
+                  <span>{job.allocatedGpus} GPUs</span>
                   <span>·</span>
-                  <span>{gameState.activeTrainingJob.contextLengthTokens.toLocaleString()} ctx</span>
+                  <span>{job.contextLengthTokens.toLocaleString()} ctx</span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 bg-slate-950 px-4 py-2.5 rounded-xl border border-slate-800">
-                <div className="text-right">
-                  <div className="text-[10px] text-slate-400 uppercase font-mono">Current Step Loss</div>
-                  <div className="text-xl font-mono font-bold text-amber-300">
-                    {gameState.activeTrainingJob.currentLoss}
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 bg-slate-950 px-3.5 py-2.5 rounded-xl border border-slate-800 w-full md:w-auto justify-between">
+                <div className="text-left sm:text-right">
+                  <div className="text-[10px] text-slate-400 uppercase font-mono">Step Loss</div>
+                  <div className="text-lg sm:text-xl font-mono font-bold text-amber-300">
+                    {job.currentLoss}
                   </div>
                 </div>
-                <div className="h-8 w-px bg-slate-800" />
-                <div className="text-right">
-                  <div className="text-[10px] text-slate-400 uppercase font-mono">Validation PPL</div>
-                  <div className="text-xl font-mono font-bold text-cyan-300">
-                    {gameState.activeTrainingJob.validationPerplexity}
+                <div className="hidden sm:block h-8 w-px bg-slate-800" />
+                <div className="text-left sm:text-right">
+                  <div className="text-[10px] text-slate-400 uppercase font-mono">Val PPL</div>
+                  <div className="text-lg sm:text-xl font-mono font-bold text-cyan-300">
+                    {job.validationPerplexity}
                   </div>
                 </div>
-                <div className="h-8 w-px bg-slate-800" />
-                <div className="text-right">
-                  <div className="text-[10px] text-slate-400 uppercase font-mono">Cluster Throughput</div>
-                  <div className="text-xl font-mono font-bold text-emerald-400">
-                    {gameState.activeTrainingJob.clusterTokensPerSec.toLocaleString()} <span className="text-xs">t/s</span>
+                <div className="hidden sm:block h-8 w-px bg-slate-800" />
+                <div className="text-left sm:text-right">
+                  <div className="text-[10px] text-slate-400 uppercase font-mono">Throughput</div>
+                  <div className="text-lg sm:text-xl font-mono font-bold text-emerald-400">
+                    {job.clusterTokensPerSec.toLocaleString()} <span className="text-xs">t/s</span>
                   </div>
                 </div>
               </div>
@@ -1339,26 +1642,21 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
 
             {/* Step Progress Bar */}
             <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-              <div className="flex justify-between items-center text-xs font-mono">
+              <div className="flex flex-wrap justify-between items-center gap-1 text-xs font-mono">
                 <div className="flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-indigo-400" />
                   <span className="text-slate-300 font-bold">
-                    Step {gameState.activeTrainingJob.currentStep.toLocaleString()} of {gameState.activeTrainingJob.totalSteps.toLocaleString()}
+                    Step {job.currentStep.toLocaleString()} / {safeTotalSteps.toLocaleString()}
                   </span>
                 </div>
                 <span className="text-cyan-400 font-bold">
-                  {Math.round((gameState.activeTrainingJob.currentStep / gameState.activeTrainingJob.totalSteps) * 100)}% Completed
-                  ({gameState.activeTrainingJob.daysCompleted} / {gameState.activeTrainingJob.totalDays} Days)
+                  {pctComplete}% ({job.daysCompleted} / {job.totalDays}d)
                 </span>
               </div>
               <div className="w-full bg-slate-950 rounded-full h-3 overflow-hidden border border-slate-800">
                 <div
                   className="bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 h-full transition-all duration-300"
-                  style={{
-                    width: `${Math.round(
-                      (gameState.activeTrainingJob.currentStep / gameState.activeTrainingJob.totalSteps) * 100
-                    )}%`,
-                  }}
+                  style={{ width: `${pctComplete}%` }}
                 />
               </div>
             </div>
@@ -1367,71 +1665,63 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Chart 1: Training Step Loss Curve */}
               <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-xs gap-2">
                   <span className="font-bold text-slate-300 flex items-center gap-1.5">
                     <TrendingDown className="w-4 h-4 text-indigo-400" />
-                    <span>Cross-Entropy Step Loss (L_step)</span>
+                    <span>Step Loss (L_step)</span>
                   </span>
                   <span className="text-[10px] font-mono text-emerald-400">
-                    Target &lt; 1.30 · Converging smoothly
+                    Target &lt; 1.30
                   </span>
                 </div>
-                <div className="h-44 w-full flex items-end gap-1 px-3 pt-3 pb-1 border-b border-l border-slate-800 bg-slate-950/80 rounded relative">
-                  {gameState.activeTrainingJob.lossHistory.map((lossVal, idx) => {
+                <div className="h-44 w-full flex items-end gap-[2px] px-2 pt-3 pb-1 border-b border-l border-slate-800 bg-slate-950/80 rounded relative">
+                  {lossBars.map((lossVal, idx) => {
                     const heightPct = Math.max(10, Math.min(100, Math.round((lossVal / 5) * 100)));
                     return (
                       <div
                         key={idx}
-                        title={`Step ${idx}: Loss ${lossVal}`}
-                        className="flex-1 bg-gradient-to-t from-indigo-600 to-cyan-400 hover:from-cyan-300 hover:to-white transition-all rounded-t relative group"
+                        title={`Loss ${lossVal}`}
+                        className="flex-1 bg-gradient-to-t from-indigo-600 to-cyan-400 hover:from-cyan-300 hover:to-white transition-all rounded-t"
                         style={{ height: `${heightPct}%` }}
-                      >
-                        <div className="opacity-0 group-hover:opacity-100 absolute -top-7 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-black text-[9px] font-mono text-cyan-300 rounded whitespace-nowrap z-10 pointer-events-none">
-                          {lossVal}
-                        </div>
-                      </div>
+                      />
                     );
                   })}
                 </div>
                 <div className="flex justify-between text-[10px] font-mono text-slate-500">
-                  <span>Step 0 (Loss ~4.38)</span>
-                  <span>Midpoint</span>
-                  <span>Current ({gameState.activeTrainingJob.currentLoss})</span>
+                  <span>Start (~4.38)</span>
+                  <span>Mid</span>
+                  <span>Now ({job.currentLoss})</span>
                 </div>
               </div>
 
               {/* Chart 2: Validation Perplexity Curve ($PPL = e^L$) */}
               <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-xs gap-2">
                   <span className="font-bold text-slate-300 flex items-center gap-1.5">
                     <Activity className="w-4 h-4 text-cyan-400" />
-                    <span>Validation Perplexity (PPL = e^L)</span>
+                    <span>Validation Perplexity (PPL)</span>
                   </span>
                   <span className="text-[10px] font-mono text-cyan-400">
-                    Lower is better · {gameState.activeTrainingJob.validationPerplexity} PPL
+                    {job.validationPerplexity} PPL
                   </span>
                 </div>
-                <div className="h-44 w-full flex items-end gap-1 px-3 pt-3 pb-1 border-b border-l border-slate-800 bg-slate-950/80 rounded relative">
-                  {gameState.activeTrainingJob.perplexityHistory.map((pplVal, idx) => {
+                <div className="h-44 w-full flex items-end gap-[2px] px-2 pt-3 pb-1 border-b border-l border-slate-800 bg-slate-950/80 rounded relative">
+                  {pplBars.map((pplVal, idx) => {
                     const heightPct = Math.max(8, Math.min(100, Math.round((pplVal / 80) * 100)));
                     return (
                       <div
                         key={idx}
-                        title={`Step ${idx}: PPL ${pplVal}`}
-                        className="flex-1 bg-gradient-to-t from-cyan-600 to-emerald-400 hover:to-white transition-all rounded-t relative group"
+                        title={`PPL ${pplVal}`}
+                        className="flex-1 bg-gradient-to-t from-cyan-600 to-emerald-400 hover:to-white transition-all rounded-t"
                         style={{ height: `${heightPct}%` }}
-                      >
-                        <div className="opacity-0 group-hover:opacity-100 absolute -top-7 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-black text-[9px] font-mono text-emerald-300 rounded whitespace-nowrap z-10 pointer-events-none">
-                          PPL {pplVal}
-                        </div>
-                      </div>
+                      />
                     );
                   })}
                 </div>
                 <div className="flex justify-between text-[10px] font-mono text-slate-500">
-                  <span>Step 0 (High PPL ~80)</span>
+                  <span>Start (~80)</span>
                   <span>Decay</span>
-                  <span>Current ({gameState.activeTrainingJob.validationPerplexity})</span>
+                  <span>Now ({job.validationPerplexity})</span>
                 </div>
               </div>
             </div>
@@ -1508,7 +1798,8 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
               💡 Advance time via the top HUD Play/Fast-Forward buttons to progress training steps and trigger evaluation benchmark convergence!
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 3: MODEL VAULT & BENCHMARK SCORECARDS */}
         {activeTab === 'models' && (
@@ -1636,6 +1927,20 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
+                          {model.hasAgentHarness && (
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-orange-950 text-orange-200 border-orange-600/60 font-bold">
+                              Agent: {model.agentHarnessType?.replace(/_/g, ' ') || 'react'}
+                            </span>
+                          )}
+                          {model.lastEscapeResult && (
+                            <span className={`text-[10px] font-mono px-2 py-0.5 rounded border font-bold ${
+                              model.lastEscapeResult.escaped
+                                ? 'bg-emerald-950 text-emerald-300 border-emerald-600'
+                                : 'bg-rose-950 text-rose-300 border-rose-600'
+                            }`}>
+                              {model.lastEscapeResult.escaped ? 'ESCAPED!' : 'CONTAINED'}
+                            </span>
+                          )}
                           {!model.isOpenWeights && onToggleOpenWeights && (
                             <>
                               <button
@@ -1651,6 +1956,40 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                                 GitHub OSS
                               </button>
                             </>
+                          )}
+                          {model.hasAgentHarness && onOpenSandbox && (
+                            <button
+                              onClick={() => {
+                                soundManager.playClick();
+                                onOpenSandbox(model.id);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-orange-600/90 hover:bg-orange-500 border border-orange-300/70 text-white text-[11px] font-mono font-bold cursor-pointer transition-all flex items-center gap-1"
+                            >
+                              <Terminal className="w-3 h-3" />
+                              <span>Test in Sandbox</span>
+                            </button>
+                          )}
+                          {!model.hasAgentHarness && onAttachAgentHarness && (
+                            <button
+                              onClick={() => {
+                                soundManager.playClick();
+                                onAttachAgentHarness(model.id, 'planner_critic');
+                              }}
+                              className="px-2 py-1 rounded-lg bg-orange-950/60 hover:bg-orange-900/70 border border-orange-600/50 text-orange-200 text-[10px] font-mono font-bold cursor-pointer transition-all"
+                            >
+                              + Harness ($5k)
+                            </button>
+                          )}
+                          {onFineTuneTrainedModel && (
+                            <button
+                              onClick={() => {
+                                soundManager.playClick();
+                                setFineTuneTargetId(fineTuneTargetId === model.id ? null : model.id);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-fuchsia-950/60 hover:bg-fuchsia-900/70 border border-fuchsia-600/50 text-fuchsia-200 text-[10px] font-mono font-bold cursor-pointer transition-all"
+                            >
+                              Fine-Tune Studio
+                            </button>
                           )}
                           {onDeployModelToServer && (
                             <button
@@ -1686,6 +2025,48 @@ export const ModelEditorModal: React.FC<ModelEditorModalProps> = ({
                           </button>
                         </div>
                       </div>
+
+                      {/* Inline Model Vault Fine-Tune Studio Drawer */}
+                      {fineTuneTargetId === model.id && onFineTuneTrainedModel && (
+                        <div className="mt-2 p-3 rounded-xl bg-fuchsia-950/30 border border-fuchsia-600/40 space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-fuchsia-200">
+                              Post-Training Fine-Tune Pass ($3,500 · Runs: {model.fineTuneRuns || 0})
+                            </span>
+                            <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                              <select
+                                value={vaultTuneMethod}
+                                onChange={(e) => setVaultTuneMethod(e.target.value as any)}
+                                className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-fuchsia-200"
+                              >
+                                <option value="sft">SFT</option>
+                                <option value="dpo">DPO</option>
+                                <option value="rlhf">RLHF</option>
+                                <option value="grpo">GRPO</option>
+                              </select>
+                              <select
+                                value={vaultTuneFocus}
+                                onChange={(e) => setVaultTuneFocus(e.target.value as any)}
+                                className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-cyan-200"
+                              >
+                                <option value="general">General</option>
+                                <option value="coding">Coding</option>
+                                <option value="reasoning">Reasoning</option>
+                                <option value="enterprise">Enterprise</option>
+                              </select>
+                              <button
+                                onClick={() => {
+                                  onFineTuneTrainedModel(model.id, vaultTuneMethod, vaultTuneFocus);
+                                  setFineTuneTargetId(null);
+                                }}
+                                className="px-3 py-1 rounded bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-bold cursor-pointer"
+                              >
+                                Apply
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

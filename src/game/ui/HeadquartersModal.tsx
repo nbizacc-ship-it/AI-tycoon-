@@ -35,20 +35,20 @@ export const HeadquartersModal: React.FC<HeadquartersModalProps> = ({
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="relative w-full max-w-5xl h-[88vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4">
+      <div className="relative w-full max-w-5xl h-[94dvh] sm:h-[88vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="h-16 px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/70">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-cyan-600/30 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+        <div className="px-4 py-3 sm:h-16 sm:px-6 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/70 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-cyan-600/30 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-100 tracking-tight">
-                Corporate Real Estate & Isometric Facilities
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-slate-100 tracking-tight truncate">
+                Headquarters & Facilities
               </h2>
-              <p className="text-xs text-slate-400">
-                Inspect 2.5D architectural blueprints, expand engineering capacity, and upgrade power grids
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+                Inspect blueprints, expand capacity, and upgrade power grids
               </p>
             </div>
           </div>
@@ -64,8 +64,8 @@ export const HeadquartersModal: React.FC<HeadquartersModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
             {OFFICE_TIER_DATA.map((tierInfo) => {
               const isCurrent = gameState.officeTier === tierInfo.tier;
               const isPurchasedOrPast = gameState.officeTier >= tierInfo.tier;
@@ -183,35 +183,35 @@ export const HeadquartersModal: React.FC<HeadquartersModalProps> = ({
 
         {/* Fullscreen Blueprint Inspection Modal */}
         {fullscreenTier && inspectedTierData && (
-          <div className="fixed inset-0 z-60 bg-black/85 backdrop-blur-md flex items-center justify-center p-6">
-            <div className="relative w-full max-w-4xl bg-slate-900 border border-cyan-500/50 rounded-2xl p-6 shadow-2xl flex flex-col space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-cyan-950 border border-cyan-700/50 text-cyan-400">
-                    <Maximize2 className="w-5 h-5" />
+          <div className="fixed inset-0 z-60 bg-black/90 flex items-center justify-center p-2 sm:p-6">
+            <div className="relative w-full max-w-4xl max-h-[94dvh] overflow-y-auto bg-slate-900 border border-cyan-500/50 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <div className="p-2 rounded-xl bg-cyan-950 border border-cyan-700/50 text-cyan-400 shrink-0">
+                    <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-white">
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-lg font-bold text-white truncate">
                       Tier {inspectedTierData.tier}: {inspectedTierData.name} Blueprint
                     </h3>
-                    <p className="text-xs text-slate-400">Architectural Isometric Cutaway & Infrastructure Blueprint</p>
+                    <p className="text-[11px] sm:text-xs text-slate-400 truncate">Architectural Isometric Cutaway & Infrastructure Blueprint</p>
                   </div>
                 </div>
                 <button
                   onClick={() => setFullscreenTier(null)}
-                  className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                  className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer shrink-0 min-w-[40px] min-h-[40px] flex items-center justify-center"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {/* High-Res Isometric Graphic */}
-              <div className="w-full h-80 flex items-center justify-center bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-2xl">
+              <div className="w-full h-48 sm:h-80 flex items-center justify-center bg-slate-950 rounded-xl overflow-hidden border border-slate-800 shadow-2xl">
                 <OfficeIsometricVisual tier={fullscreenTier} className="w-full h-full" isExpanded />
               </div>
 
               {/* Detailed Specs Grid */}
-              <div className="grid grid-cols-4 gap-3 text-xs font-mono">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 text-xs font-mono">
                 <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
                   <span className="text-[10px] text-slate-500 uppercase block">Seated Desks</span>
                   <span className="text-sm font-bold text-cyan-300">{inspectedTierData.capacity} Engineers</span>

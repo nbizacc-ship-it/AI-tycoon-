@@ -77,6 +77,9 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
    * See https://goo.gl/S9QRab
    */
   workbox.precacheAndRoute([{
+    "url": "registerSW.js",
+    "revision": "1872c500de691dce40960bb85481de07"
+  }, {
     "url": "pwa-maskable-512x512.png",
     "revision": "8257f2bd945c665a341d70d059e4235b"
   }, {
@@ -87,16 +90,13 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "f02e71d22d08c3e6b79e0ef1e97f4ccb"
   }, {
     "url": "index.html",
-    "revision": "e972d1352fd070b1f323e872b682973e"
+    "revision": "fc164544d7daf06be2ae074a1b491bea"
   }, {
     "url": "icon.svg",
     "revision": "385d49170f63b7f75f0ab9212828c91e"
   }, {
     "url": "apple-touch-icon.png",
     "revision": "d1b837977946c8dbc1391f49df78a88d"
-  }, {
-    "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
-    "revision": null
   }, {
     "url": "assets/title_hero_art_1794389356542-6yhmep_H.jpg",
     "revision": null
@@ -105,6 +105,9 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": null
   }, {
     "url": "assets/startup_office_iso_1794389298149-D8fyhK44.jpg",
+    "revision": null
+  }, {
+    "url": "assets/sandbox_bliss_wallpaper_1798310954830-B79tsGUr.jpg",
     "revision": null
   }, {
     "url": "assets/reviewer_avatars_grid_1794838947741-BZ7kIEjB.jpg",
@@ -128,10 +131,10 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "assets/office_tier1_garage_1794483452356-DX0zEVil.jpg",
     "revision": null
   }, {
-    "url": "assets/index-aNGzRNr5.js",
+    "url": "assets/index-DaMnxiXP.js",
     "revision": null
   }, {
-    "url": "assets/index-CQwF8fpg.css",
+    "url": "assets/index-CWEmgNzV.css",
     "revision": null
   }, {
     "url": "assets/gpu_v100_pcie_1794483416596-B9tIZaH8.jpg",
@@ -201,7 +204,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "8257f2bd945c665a341d70d059e4235b"
   }, {
     "url": "manifest.webmanifest",
-    "revision": "7bae1cc6aa5cc43b4ac26dbdd06f2824"
+    "revision": "d2e14d596f62a97e5050cc4a38ec74c7"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/index.html")));

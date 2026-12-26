@@ -3,6 +3,7 @@ import { GameState, GpuSupplier, CustomAsicDesign } from '../simulation/types';
 import { GPU_CATALOG } from '../simulation/constants';
 import {
   calculateAvailableCompute,
+  calculateBulkGpuCost,
   calculateHardwareResaleValue,
   calculateRefurbishCost,
 } from '../simulation/rules';
@@ -29,10 +30,10 @@ import {
 interface InfrastructureModalProps {
   gameState: GameState;
   onClose: () => void;
-  onBuyHardware: (hardwareId: string) => void;
-  onRentHardware: (hardwareId: string) => void;
-  onSellHardware: (hardwareId: string) => void;
-  onReturnRentedHardware: (hardwareId: string) => void;
+  onBuyHardware: (hardwareId: string, qty?: number) => void;
+  onRentHardware: (hardwareId: string, qty?: number) => void;
+  onSellHardware: (hardwareId: string, qty?: number) => void;
+  onReturnRentedHardware: (hardwareId: string, qty?: number) => void;
   onRefurbishHardware: (hardwareId: string) => void;
   onDesignCustomAsic: (design: CustomAsicDesign) => void;
 }
@@ -48,6 +49,7 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
   onDesignCustomAsic,
 }) => {
   const [selectedSupplier, setSelectedSupplier] = useState<GpuSupplier | 'all' | 'custom'>('all');
+  const [bulkQty, setBulkQty] = useState<number>(1);
 
   // Custom ASIC form state
   const [asicName, setAsicName] = useState<string>('Apex-NPU-1');
@@ -97,24 +99,24 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-6xl h-[92vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-1.5 sm:p-4">
+      <div className="relative w-full max-w-6xl h-[94dvh] sm:h-[92vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="h-16 px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/80 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-cyan-600 border border-emerald-400/40 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20">
+        <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/90 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-cyan-600 border border-emerald-400/40 flex items-center justify-center text-white shadow-lg shrink-0">
               <Server className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-white tracking-tight">
-                  Semiconductor Infrastructure & Accelerator Fleet
+                <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                  Hardware & Accelerators
                 </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-950 text-emerald-300 border border-emerald-700">
+                <span className="hidden md:inline px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-950 text-emerald-300 border border-emerald-700">
                   Compute Layer
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 hidden sm:block truncate">
                 Procure physical GPU nodes, manage leases, service degraded cards, and tape-out custom AI silicon
               </p>
             </div>
@@ -124,36 +126,37 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
               soundManager.playClick();
               onClose();
             }}
-            className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            aria-label="Close Hardware"
+            className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Studio Rendered Graphic Banner */}
-        <div className="relative h-36 w-full bg-slate-950 overflow-hidden border-b border-slate-800 shrink-0">
+        <div className="relative h-24 sm:h-36 w-full bg-slate-950 overflow-hidden border-b border-slate-800 shrink-0">
           <img
             src={ENVIRONMENT_ASSETS.gpuCardsLineup}
             alt="AI Accelerator Fleet Lineup"
             className="w-full h-full object-cover opacity-80"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
-          <div className="absolute bottom-3 left-6 z-10 flex items-center gap-2 text-xs font-mono">
-            <span className="text-[11px] text-slate-400 mr-2 uppercase tracking-wider font-sans font-semibold">
-              Supported Semiconductor Architecture:
+          <div className="absolute bottom-2 sm:bottom-3 left-3 sm:left-6 right-3 z-10 flex items-center gap-2 text-[10px] sm:text-xs font-mono overflow-x-auto no-scrollbar">
+            <span className="hidden lg:inline text-[11px] text-slate-400 mr-1 uppercase tracking-wider font-sans font-semibold shrink-0">
+              Supported:
             </span>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-emerald-300 flex items-center gap-1.5">
-                <CompanyLogo name="nvidia" size={14} /> Nvidia Tensor
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <span className="px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-emerald-300 flex items-center gap-1.5 whitespace-nowrap">
+                <CompanyLogo name="nvidia" size={14} /> Nvidia
               </span>
-              <span className="px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-rose-300 flex items-center gap-1.5">
-                <CompanyLogo name="amd" size={14} /> AMD Instinct
+              <span className="px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-rose-300 flex items-center gap-1.5 whitespace-nowrap">
+                <CompanyLogo name="amd" size={14} /> AMD
               </span>
-              <span className="px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-sky-300 flex items-center gap-1.5">
-                <CompanyLogo name="google_tpu" size={14} /> Google Cloud TPU
+              <span className="px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-sky-300 flex items-center gap-1.5 whitespace-nowrap">
+                <CompanyLogo name="google_tpu" size={14} /> TPU
               </span>
-              <span className="px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-blue-300 flex items-center gap-1.5">
-                <CompanyLogo name="intel" size={14} /> Intel Gaudi
+              <span className="px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-blue-300 flex items-center gap-1.5 whitespace-nowrap">
+                <CompanyLogo name="intel" size={14} /> Intel
               </span>
             </div>
           </div>
@@ -180,15 +183,15 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
         </div>
 
         {/* Supplier Category Tabs */}
-        <div className="px-6 py-2.5 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between gap-2 overflow-x-auto shrink-0">
-          <div className="flex items-center gap-1.5">
+        <div className="px-3 sm:px-6 py-2.5 border-b border-slate-800 bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {[
-              { id: 'all', label: 'All Fleet Nodes' },
-              { id: 'nvidia', label: 'Nvidia Enterprise' },
-              { id: 'amd', label: 'AMD Instinct' },
-              { id: 'google_tpu', label: 'Google Cloud TPU' },
-              { id: 'intel', label: 'Intel Habana' },
-              { id: 'custom', label: 'Custom ASIC Lab' },
+              { id: 'all', label: 'All Nodes' },
+              { id: 'nvidia', label: 'Nvidia' },
+              { id: 'amd', label: 'AMD' },
+              { id: 'google_tpu', label: 'Google TPU' },
+              { id: 'intel', label: 'Intel' },
+              { id: 'custom', label: 'ASIC Lab' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -196,9 +199,9 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
                   soundManager.playClick();
                   setSelectedSupplier(tab.id as any);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedSupplier === tab.id
-                    ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 ring-1 ring-emerald-400/40'
+                    ? 'bg-emerald-600 text-white shadow ring-1 ring-emerald-400/40'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800'
                 }`}
               >
@@ -207,13 +210,13 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
             ))}
           </div>
 
-          <div className="text-xs font-mono text-slate-400">
-            Liquid Cash: <span className="font-bold text-emerald-400">{gameState.infiniteCash ? '$∞' : `$${gameState.cash.toLocaleString()}`}</span>
+          <div className="text-xs font-mono text-slate-400 shrink-0">
+            Cash: <span className="font-bold text-emerald-400">{gameState.infiniteCash ? '$∞' : `$${gameState.cash.toLocaleString()}`}</span>
           </div>
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-4">
           {/* TAB: CUSTOM ASIC DESIGN STUDIO */}
           {selectedSupplier === 'custom' ? (
             <div className="space-y-6">
@@ -367,14 +370,73 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
             </div>
           ) : (
             /* STANDARD GPU CATALOG & FLEET MANAGEMENT */
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-4">
+              {/* Bulk Order Quantity Selector Bar */}
+              <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-950 border border-emerald-700/40 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Layers className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <div>
+                    <div className="text-xs font-bold text-white flex items-center gap-2">
+                      <span>Bulk Order Quantity</span>
+                      {bulkQty >= 8 && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-600/60 text-emerald-300 text-[10px] font-mono font-bold">
+                          {bulkQty >= 32 ? '10% VOLUME OFF' : '5% VOLUME OFF'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-400">
+                      Discounts: 5% off x8+ · 10% off x32+ on purchases
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                  {[1, 4, 8, 16, 32, 64].map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => {
+                        soundManager.playClick();
+                        setBulkQty(q);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer transition-all ${
+                        bulkQty === q
+                          ? 'bg-emerald-600 text-white border-emerald-400 shadow'
+                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'
+                      }`}
+                    >
+                      x{q}
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={1}
+                    max={256}
+                    value={bulkQty}
+                    onChange={(e) => {
+                      const val = Math.max(1, Math.min(256, Math.floor(Number(e.target.value) || 1)));
+                      setBulkQty(val);
+                    }}
+                    aria-label="Custom GPU quantity"
+                    className="w-16 px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-center text-cyan-300 font-bold focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredCatalog.map((hw) => {
                 const ownedEntry = gameState.hardwareInventory.find((h) => h.hardwareId === hw.id);
                 const ownedCount = ownedEntry?.quantityOwned || 0;
                 const rentedCount = ownedEntry?.quantityRented || 0;
                 const healthPercent = ownedEntry?.healthPercent ?? 100;
-                const canAffordBuy = gameState.infiniteCash || gameState.cash >= hw.buyCost;
+                const bulkBuy = calculateBulkGpuCost(hw.buyCost, bulkQty);
+                const canAffordBuy = gameState.infiniteCash || gameState.cash >= bulkBuy.totalCost;
+                const maxAffordable = gameState.infiniteCash
+                  ? 64
+                  : Math.max(0, Math.min(256, Math.floor(gameState.cash / Math.max(1, hw.buyCost))));
                 const resaleValue = ownedEntry ? calculateHardwareResaleValue(hw, ownedEntry) : hw.resaleValue;
+                const sellQty = Math.min(bulkQty, ownedCount);
+                const returnQty = Math.min(bulkQty, rentedCount);
                 const refurbishCost = ownedEntry ? calculateRefurbishCost(hw, ownedEntry) : 0;
 
                 return (
@@ -444,12 +506,12 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
                     {/* Acquisition & Disposal Actions */}
                     <div className="space-y-2">
                       <div className="grid grid-cols-2 gap-2">
-                        {/* Buy Physical Node */}
+                        {/* Buy Physical Node(s) */}
                         <button
                           disabled={!canAffordBuy}
                           onClick={() => {
                             soundManager.playCoin();
-                            onBuyHardware(hw.id);
+                            onBuyHardware(hw.id, bulkQty);
                           }}
                           className={`p-2.5 rounded-xl text-xs font-bold flex flex-col items-center justify-center gap-0.5 transition-all ${
                             canAffordBuy
@@ -458,25 +520,39 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
                           }`}
                         >
                           <span className="flex items-center gap-1">
-                            <Plus className="w-3.5 h-3.5" /> Buy Physical Node
+                            <Plus className="w-3.5 h-3.5" /> Buy x{bulkQty} {bulkBuy.discountPct > 0 ? `(-${bulkBuy.discountPct}%)` : ''}
                           </span>
-                          <span className="text-[11px] font-mono opacity-90">${hw.buyCost.toLocaleString()}</span>
+                          <span className="text-[11px] font-mono opacity-90">${bulkBuy.totalCost.toLocaleString()}</span>
                         </button>
 
-                        {/* Rent Cloud Node */}
+                        {/* Rent Cloud Node(s) */}
                         <button
                           onClick={() => {
                             soundManager.playClick();
-                            onRentHardware(hw.id);
+                            onRentHardware(hw.id, bulkQty);
                           }}
                           className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 hover:text-white text-xs font-bold flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer shadow"
                         >
-                          <span>Rent Cloud Node</span>
+                          <span>Rent x{bulkQty} Cloud</span>
                           <span className="text-[11px] font-mono text-cyan-300">
-                            ${hw.monthlyRent.toLocaleString()}/mo
+                            ${(hw.monthlyRent * bulkQty).toLocaleString()}/mo
                           </span>
                         </button>
                       </div>
+
+                      {/* Quick Max Buy */}
+                      {maxAffordable > 1 && maxAffordable !== bulkQty && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundManager.playCoin();
+                            onBuyHardware(hw.id, maxAffordable);
+                          }}
+                          className="w-full py-1.5 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-700/50 text-emerald-300 text-[11px] font-mono font-bold cursor-pointer transition-all"
+                        >
+                          Buy Max Affordable: x{maxAffordable} {hw.name} (${calculateBulkGpuCost(hw.buyCost, maxAffordable).totalCost.toLocaleString()})
+                        </button>
+                      )}
 
                       {/* Sell & Return Controls */}
                       {(ownedCount > 0 || rentedCount > 0) && (
@@ -485,12 +561,12 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
                             <button
                               onClick={() => {
                                 soundManager.playCoin();
-                                onSellHardware(hw.id);
+                                onSellHardware(hw.id, sellQty);
                               }}
                               className="px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-700/60 text-rose-300 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer"
                             >
                               <DollarSign className="w-3.5 h-3.5" />
-                              <span>Sell Owned (+${resaleValue.toLocaleString()})</span>
+                              <span>Sell x{sellQty} (+${(resaleValue * sellQty).toLocaleString()})</span>
                             </button>
                           ) : (
                             <div />
@@ -500,34 +576,44 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
                             <button
                               onClick={() => {
                                 soundManager.playClick();
-                                onReturnRentedHardware(hw.id);
+                                onReturnRentedHardware(hw.id, returnQty);
                               }}
                               className="px-2.5 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900 border border-amber-700/60 text-amber-300 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer"
                             >
                               <Minus className="w-3.5 h-3.5" />
-                              <span>Return Rental (-${hw.monthlyRent}/mo)</span>
+                              <span>Return x{returnQty} (-${(hw.monthlyRent * returnQty).toLocaleString()}/mo)</span>
                             </button>
                           )}
 
                           {/* Refurbish degraded hardware */}
-                          {ownedCount > 0 && healthPercent < 95 && (
-                            <button
-                              onClick={() => {
-                                soundManager.playClick();
-                                onRefurbishHardware(hw.id);
-                              }}
-                              className="col-span-2 px-2.5 py-1.5 rounded-lg bg-indigo-950/60 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-300 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer"
-                            >
-                              <Wrench className="w-3.5 h-3.5" />
-                              <span>Service & Refurbish to 100% (${refurbishCost.toLocaleString()})</span>
-                            </button>
-                          )}
+                          {ownedCount > 0 && healthPercent < 95 && (() => {
+                            const canAffordRefurb = gameState.infiniteCash || gameState.cash >= refurbishCost;
+                            return (
+                              <button
+                                disabled={!canAffordRefurb}
+                                onClick={() => {
+                                  if (!canAffordRefurb) return;
+                                  soundManager.playClick();
+                                  onRefurbishHardware(hw.id);
+                                }}
+                                className={`col-span-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1 transition-all ${
+                                  canAffordRefurb
+                                    ? 'bg-indigo-950/60 hover:bg-indigo-900 border-indigo-700/60 text-indigo-300 cursor-pointer'
+                                    : 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <Wrench className="w-3.5 h-3.5" />
+                                <span>Service &amp; Refurbish to 100% (${refurbishCost.toLocaleString()})</span>
+                              </button>
+                            );
+                          })()}
                         </div>
                       )}
                     </div>
                   </div>
                 );
               })}
+              </div>
             </div>
           )}
         </div>

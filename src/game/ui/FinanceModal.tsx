@@ -1,23 +1,20 @@
 import React, { useState } from 'react';
 import { GameState } from '../simulation/types';
-import { calculateMonthlyFinances } from '../simulation/rules';
+import { calculateCompanyValuation, calculateMonthlyFinances } from '../simulation/rules';
 import { soundManager } from '../sound/audio';
 import {
   X,
   LineChart,
-  DollarSign,
   TrendingUp,
   TrendingDown,
-  Building,
   Award,
-  Zap,
 } from 'lucide-react';
 
 interface FinanceModalProps {
   gameState: GameState;
   onClose: () => void;
   onUpdateMarketingSpend: (spend: number) => void;
-  onFundraise: (amount: number, equityPct: number) => void;
+  onFundraise: (amount: number, equityPct: number, roundId: string) => void;
 }
 
 export const FinanceModal: React.FC<FinanceModalProps> = ({
@@ -27,21 +24,37 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
   onFundraise,
 }) => {
   const fin = calculateMonthlyFinances(gameState);
+  const valuation = calculateCompanyValuation(gameState);
+  const equityPct = gameState.founderEquityPercent ?? 100;
+  const closedRounds = gameState.completedFundingRounds || [];
   const [marketingSlider, setMarketingSlider] = useState<number>(gameState.marketingMonthlySpend);
 
-  const canRaiseSeed = gameState.reputation >= 15 && gameState.milestones.firstModelTrained;
-  const canRaiseSeriesA = gameState.reputation >= 35 && gameState.milestones.firstProductLaunched;
+  const seedClosed = closedRounds.includes('seed');
+  const seriesAClosed = closedRounds.includes('series_a');
+  const seriesBClosed = closedRounds.includes('series_b');
+
+  const canRaiseSeed = !seedClosed && gameState.reputation >= 15 && gameState.milestones.firstModelTrained;
+  const canRaiseSeriesA = !seriesAClosed && gameState.reputation >= 35 && gameState.milestones.firstProductLaunched;
+  const canRaiseSeriesB =
+    !seriesBClosed && gameState.reputation >= 55 && gameState.products.length >= 1 && fin.totalRevenue >= 25000;
+
+  const formatShort = (v: number) => {
+    if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
+    if (v >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
+    if (v >= 1e3) return `$${Math.round(v / 1e3)}k`;
+    return `$${Math.round(v)}`;
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="relative w-full max-w-5xl h-[85vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4">
+      <div className="relative w-full max-w-5xl h-[92dvh] sm:h-[85vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="h-16 px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+        <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
               <LineChart className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-base font-bold text-slate-100 tracking-tight">Financial Treasury & P&L</h2>
               <p className="text-xs text-slate-400">
                 Monitor income statements, burn rate, cash runway, and venture fundraising rounds
@@ -60,34 +73,48 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6">
           {/* Top Scorecard */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-              <div className="text-xs text-slate-400 mb-1">Cash Treasury</div>
-              <div className={`text-xl font-mono font-bold tabular-nums ${!gameState.infiniteCash && gameState.cash < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                {gameState.infiniteCash ? '$∞ (Unlimited)' : `$${gameState.cash.toLocaleString()}`}
+          <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+              <div className="text-[11px] text-slate-400 mb-1">Cash Treasury</div>
+              <div className={`text-base sm:text-lg font-mono font-bold tabular-nums truncate ${!gameState.infiniteCash && gameState.cash < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                {gameState.infiniteCash ? '$∞' : formatShort(gameState.cash)}
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-              <div className="text-xs text-slate-400 mb-1">Monthly Gross Revenue</div>
-              <div className="text-xl font-mono font-bold text-cyan-400">
-                ${fin.totalRevenue.toLocaleString()}/mo
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+              <div className="text-[11px] text-slate-400 mb-1">Valuation</div>
+              <div className="text-base sm:text-lg font-mono font-bold text-indigo-300 tabular-nums">
+                {formatShort(valuation)}
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-              <div className="text-xs text-slate-400 mb-1">Monthly Operating Burn</div>
-              <div className="text-xl font-mono font-bold text-rose-400">
-                ${fin.totalExpenses.toLocaleString()}/mo
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+              <div className="text-[11px] text-slate-400 mb-1">Founder Equity</div>
+              <div className="text-base sm:text-lg font-mono font-bold text-purple-300 tabular-nums">
+                {equityPct}%
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-              <div className="text-xs text-slate-400 mb-1">Runway</div>
-              <div className="text-xl font-mono font-bold text-amber-300">
-                {gameState.infiniteCash || fin.runwayMonths > 120 ? 'Infinite' : `${fin.runwayMonths} months`}
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+              <div className="text-[11px] text-slate-400 mb-1">Monthly Revenue</div>
+              <div className="text-base sm:text-lg font-mono font-bold text-cyan-400 tabular-nums">
+                {formatShort(fin.totalRevenue)}/m
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+              <div className="text-[11px] text-slate-400 mb-1">Monthly Burn</div>
+              <div className="text-base sm:text-lg font-mono font-bold text-rose-400 tabular-nums">
+                {formatShort(fin.totalExpenses)}/m
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+              <div className="text-[11px] text-slate-400 mb-1">Runway</div>
+              <div className="text-base sm:text-lg font-mono font-bold text-amber-300 tabular-nums">
+                {gameState.infiniteCash || fin.runwayMonths > 120 ? 'Infinite' : `${fin.runwayMonths} mo`}
               </div>
             </div>
           </div>
@@ -206,60 +233,91 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
               <span>Venture Capital Rounds</span>
             </h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* Seed Round */}
               <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="flex justify-between items-start">
+                <div className="flex justify-between items-start gap-2">
                   <div>
                     <h4 className="text-sm font-bold text-white">Seed Venture Round</h4>
-                    <span className="text-xs text-slate-400">Raise $150,000 for 12% equity</span>
+                    <span className="text-xs text-slate-400">12% equity dilution</span>
                   </div>
-                  <span className="text-sm font-mono font-bold text-emerald-400">+$150,000</span>
+                  <span className="text-sm font-mono font-bold text-emerald-400 shrink-0">+$150k</span>
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Requirement: Train at least 1 proprietary model and achieve &ge;15 reputation.
+                  Req: Train 1 model &amp; &ge;15 reputation.
                 </div>
                 <button
                   disabled={!canRaiseSeed}
                   onClick={() => {
-                    soundManager.playSuccess();
-                    onFundraise(150000, 12);
+                    onFundraise(150000, 12, 'seed');
                   }}
                   className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all ${
-                    canRaiseSeed
+                    seedClosed
+                      ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 cursor-default'
+                      : canRaiseSeed
                       ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
                   }`}
                 >
-                  Close Seed Round
+                  {seedClosed ? 'Closed ✓' : 'Close Seed Round'}
                 </button>
               </div>
 
               {/* Series A */}
               <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="flex justify-between items-start">
+                <div className="flex justify-between items-start gap-2">
                   <div>
-                    <h4 className="text-sm font-bold text-white">Series A Frontier Round</h4>
-                    <span className="text-xs text-slate-400">Raise $1,500,000 for 18% equity</span>
+                    <h4 className="text-sm font-bold text-white">Series A Round</h4>
+                    <span className="text-xs text-slate-400">18% equity dilution</span>
                   </div>
-                  <span className="text-sm font-mono font-bold text-emerald-400">+$1,500,000</span>
+                  <span className="text-sm font-mono font-bold text-cyan-400 shrink-0">+$1.5M</span>
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Requirement: Launch at least 1 commercial product and achieve &ge;35 reputation.
+                  Req: Launch 1 product &amp; &ge;35 reputation.
                 </div>
                 <button
                   disabled={!canRaiseSeriesA}
                   onClick={() => {
-                    soundManager.playSuccess();
-                    onFundraise(1500000, 18);
+                    onFundraise(1500000, 18, 'series_a');
                   }}
                   className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all ${
-                    canRaiseSeriesA
+                    seriesAClosed
+                      ? 'bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 cursor-default'
+                      : canRaiseSeriesA
                       ? 'bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer shadow'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
                   }`}
                 >
-                  Close Series A
+                  {seriesAClosed ? 'Closed ✓' : 'Close Series A'}
+                </button>
+              </div>
+
+              {/* Series B */}
+              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                <div className="flex justify-between items-start gap-2">
+                  <div>
+                    <h4 className="text-sm font-bold text-white">Series B Growth</h4>
+                    <span className="text-xs text-slate-400">15% equity dilution</span>
+                  </div>
+                  <span className="text-sm font-mono font-bold text-purple-300 shrink-0">+$15M</span>
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Req: $25k+/mo rev &amp; &ge;55 reputation.
+                </div>
+                <button
+                  disabled={!canRaiseSeriesB}
+                  onClick={() => {
+                    onFundraise(15000000, 15, 'series_b');
+                  }}
+                  className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all ${
+                    seriesBClosed
+                      ? 'bg-purple-950/60 text-purple-300 border border-purple-500/40 cursor-default'
+                      : canRaiseSeriesB
+                      ? 'bg-purple-600 hover:bg-purple-500 text-white cursor-pointer shadow'
+                      : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+                  }`}
+                >
+                  {seriesBClosed ? 'Closed ✓' : 'Close Series B'}
                 </button>
               </div>
             </div>

@@ -112,17 +112,19 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
   // Social Sub-Tabs
   const [socialTab, setSocialTab] = useState<'feed' | 'reels' | 'profile' | 'competitors'>('feed');
   const [selectedCompetitor, setSelectedCompetitor] = useState<CompetitorCompany | null>(null);
-  const [newReelComment, setNewReelComment] = useState<string>('');
-  const [activeReelIndex, setActiveReelIndex] = useState<number>(0);
+  const [reelCommentDrafts, setReelCommentDrafts] = useState<Record<string, string>>({});
+  const [sharedReelId, setSharedReelId] = useState<string | null>(null);
 
   // Company Post Creator State
   const [isCreatingPost, setIsCreatingPost] = useState<boolean>(false);
   const [postTitle, setPostTitle] = useState<string>('');
   const [postContent, setPostContent] = useState<string>('');
 
-  const activeContact = gameState.chatContacts.find((c) => c.id === activeContactId) || gameState.chatContacts[0];
+  const contacts = gameState.chatContacts || [];
+  const activeContact = contacts.find((c) => c.id === activeContactId) || contacts[0] || null;
 
   const handleSendOption = (msgId: string, option: any) => {
+    if (!activeContact) return;
     soundManager.playClick();
     setAnsweredOptionIds((prev) => ({ ...prev, [msgId]: true }));
     if (onSendChatMessage) {
@@ -137,7 +139,7 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
   };
 
   const handleSendCustomMessage = () => {
-    if (!typedMessage.trim() || !onSendChatMessage) return;
+    if (!activeContact || !typedMessage.trim() || !onSendChatMessage) return;
     soundManager.playClick();
     const reply = activeContact.id === 'contact_wife'
       ? 'Sounds like huge progress! So proud of how hard you’re working on this ❤️'
@@ -182,11 +184,11 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      {/* Sleek Titanium iPhone Device Frame */}
-      <div className="relative w-full max-w-[430px] h-[92vh] max-h-[860px] rounded-[52px] bg-slate-950 p-3 shadow-2xl ring-1 ring-slate-700/80 border-4 border-slate-800 flex flex-col overflow-hidden select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-0 sm:p-4">
+      {/* Sleek Titanium iPhone Device Frame (full-screen native on phones) */}
+      <div className="relative w-full h-[100dvh] sm:max-w-[430px] sm:h-[92vh] sm:max-h-[860px] rounded-none sm:rounded-[52px] bg-slate-950 p-2 sm:p-3 pt-safe pb-safe shadow-2xl sm:ring-1 sm:ring-slate-700/80 border-0 sm:border-4 sm:border-slate-800 flex flex-col overflow-hidden select-none">
         {/* Titanium Glass Edge Accent */}
-        <div className="absolute inset-0 rounded-[48px] pointer-events-none ring-1 ring-white/10" />
+        <div className="hidden sm:block absolute inset-0 rounded-[48px] pointer-events-none ring-1 ring-white/10" />
 
         {/* Dynamic Island & Status Bar */}
         <div className="relative z-30 pt-2 px-6 flex items-center justify-between text-xs text-white shrink-0">
@@ -251,7 +253,7 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
               soundManager.playClick();
               onClose();
             }}
-            className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer text-xs"
+            className="text-slate-200 hover:text-white px-3 py-1.5 min-h-[34px] rounded-lg bg-slate-800/80 hover:bg-slate-700 transition-colors cursor-pointer text-xs font-semibold"
           >
             Close
           </button>
@@ -350,7 +352,7 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
             </div>
 
             {/* Bottom Dock */}
-            <div className="p-3 rounded-[32px] bg-slate-900/80 backdrop-blur-md border border-slate-800 flex items-center justify-around">
+            <div className="p-3 rounded-[32px] bg-slate-900/95 border border-slate-800 flex items-center justify-around">
               <button onClick={() => setActiveApp('messages')} className="p-2 text-emerald-400 cursor-pointer">
                 <MessageCircle className="w-6 h-6" />
               </button>
@@ -368,11 +370,11 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
         )}
 
         {/* APP 2: MESSAGES (INTERACTIVE CHAT WITH WIFE, VC, RESEARCH HEAD) */}
-        {activeApp === 'messages' && (
+        {activeApp === 'messages' && activeContact && (
           <div className="flex-1 flex flex-col overflow-hidden">
             {/* Contacts Switcher Ribbon */}
-            <div className="px-3 py-2 border-b border-slate-800 flex items-center gap-2 overflow-x-auto bg-slate-950/60 shrink-0">
-              {gameState.chatContacts.map((contact) => (
+            <div className="px-3 py-2 border-b border-slate-800 flex items-center gap-2 overflow-x-auto no-scrollbar bg-slate-950/60 shrink-0">
+              {contacts.map((contact) => (
                 <button
                   key={contact.id}
                   onClick={() => {
@@ -380,7 +382,7 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
                     setActiveContactId(contact.id);
                   }}
                   className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-                    contact.id === activeContactId
+                    contact.id === activeContact.id
                       ? 'bg-emerald-600 text-white shadow'
                       : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'
                   }`}
@@ -596,7 +598,7 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
                     {/* Simulated vertical video player box */}
                     <div className={`h-64 bg-gradient-to-br ${reel.videoGradient} p-4 flex flex-col justify-between relative`}>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-slate-200 text-[10px] font-mono">
+                        <span className="px-2 py-0.5 rounded-full bg-black/75 text-slate-200 text-[10px] font-mono">
                           🎵 {reel.audioTrack}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
@@ -628,13 +630,25 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
                         <span>{reel.comments.length} comments</span>
                       </span>
 
-                      <button className="text-slate-400 hover:text-white cursor-pointer">
-                        <Share2 className="w-4 h-4" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playClick();
+                          setSharedReelId(reel.id);
+                          window.setTimeout(() => setSharedReelId((curr) => (curr === reel.id ? null : curr)), 1800);
+                        }}
+                        className="text-slate-400 hover:text-white cursor-pointer flex items-center gap-1"
+                      >
+                        {sharedReelId === reel.id ? (
+                          <span className="text-[10px] text-emerald-400 font-semibold">Link copied!</span>
+                        ) : (
+                          <Share2 className="w-4 h-4" />
+                        )}
                       </button>
                     </div>
 
                     {/* Comments preview */}
-                    <div className="p-3 bg-slate-950 border-t border-slate-850 space-y-2">
+                    <div className="p-3 bg-slate-950 border-t border-slate-800 space-y-2">
                       {reel.comments.map((cm) => (
                         <div key={cm.id} className="text-[11px]">
                           <span className="font-bold text-slate-200 mr-1.5">{cm.handle}:</span>
@@ -646,19 +660,23 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
                       <div className="pt-1 flex items-center gap-2">
                         <input
                           type="text"
-                          value={newReelComment}
-                          onChange={(e) => setNewReelComment(e.target.value)}
+                          value={reelCommentDrafts[reel.id] || ''}
+                          onChange={(e) =>
+                            setReelCommentDrafts((prev) => ({ ...prev, [reel.id]: e.target.value }))
+                          }
                           placeholder="Add public comment..."
-                          className="flex-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-white focus:outline-none"
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-white focus:outline-none focus:border-pink-500"
                         />
                         <button
+                          type="button"
                           onClick={() => {
-                            if (newReelComment.trim() && onCommentReel) {
-                              onCommentReel(reel.id, newReelComment.trim());
-                              setNewReelComment('');
+                            const draft = (reelCommentDrafts[reel.id] || '').trim();
+                            if (draft && onCommentReel) {
+                              onCommentReel(reel.id, draft);
+                              setReelCommentDrafts((prev) => ({ ...prev, [reel.id]: '' }));
                             }
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-pink-600 text-white text-[11px] font-semibold cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-[11px] font-semibold cursor-pointer"
                         >
                           Post
                         </button>
@@ -898,10 +916,19 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
                 {/* Open-weights release action */}
                 {gameState.trainedModels.length > 0 && (
                   <button
+                    disabled={!!repo.isOpenSource || !!repo.isOpenWeights}
                     onClick={() => onReleaseOpenWeights && onReleaseOpenWeights(repo.id)}
-                    className="w-full mt-2 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                    className={`w-full mt-2 py-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 ${
+                      repo.isOpenSource || repo.isOpenWeights
+                        ? 'bg-slate-800 text-emerald-400 border border-emerald-500/30 cursor-default'
+                        : 'bg-emerald-600/90 hover:bg-emerald-500 text-white cursor-pointer'
+                    }`}
                   >
-                    <span>Release Latest Model Weights to GitHub</span>
+                    <span>
+                      {repo.isOpenSource || repo.isOpenWeights
+                        ? 'Weights Open-Sourced ✓'
+                        : 'Release Latest Model Weights to GitHub'}
+                    </span>
                   </button>
                 )}
               </div>

@@ -79,6 +79,10 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
 
     const chosenModel = gameState.trainedModels.find((m) => m.id === modelId);
 
+    const safeSub = Math.max(0, Math.min(500, Number.isFinite(subPrice) ? subPrice : 20));
+    const safeApi = Math.max(0.1, Math.min(100, Number.isFinite(apiPrice) ? apiPrice : 2.5));
+    const safeEnt = Math.max(1000, Math.min(500000, Number.isFinite(enterprisePriceMonthly) ? enterprisePriceMonthly : 12500));
+
     const draftProd: AIProduct = {
       id: `prod_${Date.now()}`,
       name: name.trim(),
@@ -87,15 +91,15 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
       releaseDate: gameState.currentDate,
       hostingMode,
       monetizationChannel,
-      monthlySubscriptionPrice: subPrice,
-      apiPricePerMillionTokens: apiPrice,
-      enterprisePriceMonthly,
+      monthlySubscriptionPrice: safeSub,
+      apiPricePerMillionTokens: safeApi,
+      enterprisePriceMonthly: safeEnt,
       enterpriseContracts: monetizationChannel === 'enterprise_licensing' ? 2 : monetizationChannel === 'hybrid' ? 1 : 0,
       enterpriseMonthlyRevenue:
         monetizationChannel === 'enterprise_licensing'
-          ? enterprisePriceMonthly * 2
+          ? safeEnt * 2
           : monetizationChannel === 'hybrid'
-          ? enterprisePriceMonthly
+          ? safeEnt
           : 0,
       activeSubscribers: monetizationChannel === 'enterprise_licensing' ? 0 : 25,
       monthlyApiTokensMillion: 3.5,
@@ -150,33 +154,36 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
         />
       )}
 
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4">
-        <div className="relative w-full max-w-5xl h-[88vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-1.5 sm:p-4">
+        <div className="relative w-full max-w-5xl h-[94dvh] sm:h-[88vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
           {/* Header */}
-          <div className="h-16 px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/70">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-600/30 border border-amber-500/40 flex items-center justify-center text-amber-400">
+          <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/90 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-600/30 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
                 <Briefcase className="w-5 h-5" />
               </div>
-              <div>
-                <h2 className="text-base font-bold text-slate-100 tracking-tight">AI Product Ecosystem & SaaS Operations</h2>
-                <p className="text-xs text-slate-400">
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-slate-100 tracking-tight truncate">
+                  AI Products &amp; SaaS
+                </h2>
+                <p className="text-xs text-slate-400 hidden sm:block truncate">
                   Deploy foundation models, inspect early beta reviews, maintain server margins, and fine-tune live endpoints
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {!isCreating && gameState.trainedModels.length > 0 && (
                 <button
                   onClick={() => {
                     soundManager.playClick();
                     setIsCreating(true);
                   }}
-                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition-all cursor-pointer"
+                  className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white text-xs font-bold flex items-center gap-1 shadow transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Launch New Product</span>
+                  <span className="hidden sm:inline">Launch New Product</span>
+                  <span className="sm:hidden">Launch</span>
                 </button>
               )}
               <button
@@ -184,7 +191,8 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
                   soundManager.playClick();
                   onClose();
                 }}
-                className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                aria-label="Close Products"
+                className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -192,7 +200,7 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
           </div>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-6">
             {/* Creation View */}
             {isCreating ? (
               <div className="max-w-2xl mx-auto p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
@@ -220,7 +228,7 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs text-slate-400 mb-1">Product Category</label>
                       <select
@@ -407,7 +415,7 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
                                 ? 'Hybrid B2B+D2C'
                                 : 'D2C SaaS'}
                             </span>
-                            {prod.reviewScore && (
+                            {prod.reviewScore != null && (
                               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 flex items-center gap-1 font-bold">
                                 <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                                 <span>{prod.reviewScore.toFixed(1)} / 10</span>
@@ -581,6 +589,7 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
                             <button
                               onClick={() => {
                                 soundManager.playClick();
+                                setUpgradeTargetModelId('');
                                 setUpgradingProductId(isUpgrading ? null : prod.id);
                               }}
                               className="px-3 py-1.5 rounded-lg text-xs font-bold font-mono bg-indigo-600/30 border border-indigo-500/50 hover:bg-indigo-600/50 text-indigo-300 flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
@@ -594,11 +603,16 @@ export const ProductsModal: React.FC<ProductsModalProps> = ({
 
                       {/* Upgrade Model Picker Dropdown Panel */}
                       {isUpgrading && (
-                        <div className="p-4 rounded-xl bg-slate-900 border border-indigo-500/50 space-y-3 animate-in fade-in duration-150">
+                        <div className="p-4 rounded-xl bg-slate-900 border border-indigo-500/50 space-y-3">
                           <div className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
                             <Cpu className="w-4 h-4 text-indigo-400" />
                             <span>Select New Foundation Model Checkpoint</span>
                           </div>
+                          {gameState.trainedModels.length <= 1 && (
+                            <p className="text-[11px] text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded-lg px-3 py-2">
+                              Train another foundation model in the Model Lab to upgrade this product.
+                            </p>
+                          )}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {gameState.trainedModels.map((m) => {
                               const isCurrent = m.id === prod.modelId;
