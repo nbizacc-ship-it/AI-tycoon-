@@ -241,16 +241,138 @@
   }
 }
 
-/* Landscape phone compact tuning */
+/* Landscape phone compact tuning (overrides Tailwind sm: width-based inflation on short screens) */
 @media (max-height: 540px) and (orientation: landscape) {
   .landscape-compact-modal {
     max-height: 96dvh !important;
   }
   .landscape-tight-pad {
-    padding: 0.65rem 0.9rem !important;
+    padding: 0.5rem 0.75rem !important;
   }
   .landscape-hide-short {
     display: none !important;
+  }
+
+  /* Title Screen */
+  .title-screen-fit {
+    padding: 0.4rem 0.75rem !important;
+  }
+  .title-card-fit {
+    max-height: 96dvh !important;
+    padding: 0.7rem 1rem !important;
+    border-radius: 1rem !important;
+  }
+  .title-card-fit > * + * {
+    margin-top: 0.5rem !important;
+  }
+  .title-heading-fit {
+    font-size: 1.55rem !important;
+    line-height: 1.08 !important;
+  }
+  .title-mode-card {
+    padding: 0.5rem 0.7rem !important;
+    border-radius: 0.75rem !important;
+  }
+  .title-input-fit {
+    padding: 0.35rem 0.65rem !important;
+    font-size: 0.8rem !important;
+  }
+  .title-cta-fit {
+    padding-top: 0.55rem !important;
+    padding-bottom: 0.55rem !important;
+    font-size: 0.75rem !important;
+    border-radius: 0.75rem !important;
+  }
+
+  /* Top HUD & Bottom Dock */
+  .hud-top-wrap {
+    top: 0.3rem !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
+  .hud-pill-fit {
+    height: 1.85rem !important;
+    padding-left: 0.55rem !important;
+    padding-right: 0.55rem !important;
+    gap: 0.35rem !important;
+    font-size: 0.7rem !important;
+  }
+  .hud-speed-btn {
+    width: 1.3rem !important;
+    height: 1.3rem !important;
+  }
+  .hud-util-btn {
+    width: 1.45rem !important;
+    height: 1.45rem !important;
+  }
+  .hud-dock-wrap {
+    bottom: 0.25rem !important;
+    padding-left: 0.45rem !important;
+    padding-right: 0.45rem !important;
+  }
+  .hud-dock-bar {
+    padding: 0.2rem 0.45rem !important;
+    gap: 0.15rem !important;
+  }
+  .hud-dock-btn {
+    width: 1.85rem !important;
+    height: 1.85rem !important;
+  }
+  .hud-dock-plus {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+    margin: -0.22rem 0.28rem !important;
+  }
+
+  /* Isometric Stage */
+  .stage-outer-fit {
+    padding: 2.3rem 0.75rem 2.75rem !important;
+  }
+  .stage-diorama-fit {
+    max-width: min(92vw, 940px) !important;
+    max-height: calc(100dvh - 80px) !important;
+    border-radius: 0.85rem !important;
+  }
+  .stage-room-fit {
+    top: 2.35rem !important;
+    right: 0.65rem !important;
+  }
+  .stage-controls-fit {
+    bottom: 0.35rem !important;
+    right: 0.5rem !important;
+  }
+  .stage-hotspot-fit {
+    width: 1.65rem !important;
+    height: 1.65rem !important;
+  }
+
+  /* Universal compact modal shells */
+  .modal-backdrop-fit {
+    padding: 0.3rem !important;
+  }
+  .modal-shell-fit {
+    height: 96dvh !important;
+    max-height: 96dvh !important;
+    border-radius: 0.85rem !important;
+  }
+  .modal-header-fit {
+    height: 2.65rem !important;
+    min-height: 2.65rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+  .modal-body-fit {
+    padding: 0.65rem 0.85rem !important;
+  }
+  .modal-chart-fit {
+    height: 96px !important;
+  }
+  .fixed.inset-0 > [class*="h-["] {
+    height: 96dvh;
+    max-height: 96dvh;
+    border-radius: 0.85rem;
   }
 }
 

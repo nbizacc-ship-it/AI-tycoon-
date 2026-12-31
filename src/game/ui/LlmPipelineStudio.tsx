@@ -472,8 +472,8 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-[#070d17]">
       {/* 7-Stage Pipeline Flow Navigation */}
-      <div className="px-3 sm:px-5 py-2.5 border-b border-white/[0.07] bg-[#050a12] overflow-x-auto no-scrollbar shrink-0">
-        <div className="flex items-center gap-1 min-w-max">
+      <div className="px-2.5 sm:px-4 py-1.5 border-b border-white/[0.07] bg-[#050a12] overflow-x-auto no-scrollbar shrink-0">
+        <div className="flex items-center gap-0.5 min-w-max">
           {PIPELINE_DESIGN_STAGES.map((st, i) => {
             const isCurrent = st.id === stage;
             const isVisited = i < stageIdx;
@@ -486,7 +486,7 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
                     setStage(st.id);
                   }}
                   aria-current={isCurrent ? 'step' : undefined}
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
                     isCurrent
                       ? 'bg-indigo-600/90 text-white'
                       : isVisited
@@ -494,14 +494,14 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
                       : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
                   }`}
                 >
-                  <span className={`font-mono text-[11px] tabular-nums ${isCurrent ? 'text-indigo-100' : isVisited ? 'text-emerald-400' : 'text-slate-500'}`}>
+                  <span className={`font-mono text-[10px] tabular-nums ${isCurrent ? 'text-indigo-100' : isVisited ? 'text-emerald-400' : 'text-slate-500'}`}>
                     {isVisited ? <Check className="w-3 h-3 inline" /> : st.num}
                   </span>
-                  <span className="hidden md:inline">{st.title}</span>
-                  <span className="md:hidden">{st.shortTitle}</span>
+                  <span className="hidden lg:inline">{st.title}</span>
+                  <span className="lg:hidden">{st.shortTitle}</span>
                 </button>
                 {i < PIPELINE_DESIGN_STAGES.length - 1 && (
-                  <span className="w-3 h-px bg-white/10 shrink-0" aria-hidden="true" />
+                  <span className="w-2 h-px bg-white/10 shrink-0" aria-hidden="true" />
                 )}
               </React.Fragment>
             );
@@ -510,25 +510,25 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
       </div>
 
       {/* Main Split: Active Stage Workspace + Live Summary Rail */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+      <div className="flex-1 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
         {/* Left: Focused Active Stage Editor */}
-        <div className="lg:flex-1 lg:overflow-y-auto p-4 sm:p-6 space-y-5">
+        <div className="modal-body-fit md:flex-1 md:overflow-y-auto p-3 sm:p-4 lg:p-5 space-y-3.5">
           {/* Quick Presets Bar */}
-          <div className="flex items-center justify-between gap-3 flex-wrap pb-4 border-b border-white/[0.07]">
+          <div className="flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b border-white/[0.07]">
             <div>
-              <h3 className="text-base sm:text-lg font-semibold text-white tracking-tight">
+              <h3 className="text-sm sm:text-base font-semibold text-white tracking-tight">
                 {activeStageMeta.num}. {activeStageMeta.title}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">{activeStageMeta.subtitle}</p>
+              <p className="landscape-hide-short text-[11px] text-slate-400 mt-0.5">{activeStageMeta.subtitle}</p>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1 flex-wrap">
               {PIPELINE_PRESETS.map((preset) => (
                 <button
                   key={preset.name}
                   type="button"
                   onClick={() => applyPreset(preset)}
                   title={preset.desc}
-                  className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-white/[0.04] hover:bg-indigo-500/20 text-slate-300 hover:text-indigo-200 border border-white/[0.08] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-white/[0.04] hover:bg-indigo-500/20 text-slate-300 hover:text-indigo-200 border border-white/[0.08] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {preset.name}
                 </button>
@@ -1511,9 +1511,9 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
           </div>
         </div>
 
-        {/* Right Rail: Live Pipeline Summary & Launch */}
-        <aside className="w-full lg:w-[340px] border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#050a12] p-4 sm:p-5 flex flex-col justify-between shrink-0 lg:overflow-y-auto gap-5">
-          <div className="space-y-4">
+        {/* Right Rail: Live Pipeline Summary & Pinned Launch */}
+        <aside className="w-full md:w-[255px] lg:w-[310px] border-t md:border-t-0 md:border-l border-white/[0.07] bg-[#050a12] flex flex-col shrink-0 overflow-hidden">
+          <div className="modal-body-fit flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
                 <Database className="w-3.5 h-3.5 text-cyan-400" />
@@ -1525,11 +1525,11 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
             </div>
 
             {/* Phase Breakdown */}
-            <div className="divide-y divide-white/[0.05] text-xs">
+            <div className="divide-y divide-white/[0.05] text-[11px]">
               {summary.phasePlan.map((p) => (
-                <div key={p.id} className="flex items-center justify-between py-2">
-                  <span className="text-slate-300">{p.label}</span>
-                  <span className="font-mono tabular-nums text-slate-400">
+                <div key={p.id} className="flex items-center justify-between py-1">
+                  <span className="text-slate-300 truncate pr-2">{p.shortLabel}</span>
+                  <span className="font-mono tabular-nums text-slate-400 shrink-0">
                     {p.durationDays}d · <span className="text-slate-200">${p.cost.toLocaleString()}</span>
                   </span>
                 </div>
@@ -1537,30 +1537,30 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
             </div>
 
             {/* Key Engineering Ratios */}
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 pt-3 border-t border-white/[0.07] text-xs">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-2 border-t border-white/[0.07] text-[11px]">
               <div>
-                <div className="text-[11px] text-slate-400">Data clean</div>
+                <div className="text-[10px] text-slate-400">Data clean</div>
                 <div className="font-mono font-semibold text-emerald-400 tabular-nums">{summary.dataCleanlinessPct}%</div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">Fertility</div>
-                <div className="font-mono font-semibold text-cyan-300 tabular-nums">{summary.tokenizerFertility} tok/w</div>
+                <div className="text-[10px] text-slate-400">Fertility</div>
+                <div className="font-mono font-semibold text-cyan-300 tabular-nums">{summary.tokenizerFertility} t/w</div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">Chinchilla</div>
+                <div className="text-[10px] text-slate-400">Chinchilla</div>
                 <div className={`font-mono font-semibold tabular-nums ${chinchillaRatio >= 18 && chinchillaRatio <= 25 ? 'text-emerald-400' : 'text-amber-300'}`}>
                   {chinchillaRatio} tok/p
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">Compute</div>
+                <div className="text-[10px] text-slate-400">Compute</div>
                 <div className="font-mono font-semibold text-indigo-300 tabular-nums">{totalExaFlops} EF</div>
               </div>
             </div>
 
             {/* Projected Benchmarks */}
-            <div className="pt-3 border-t border-white/[0.07] space-y-2">
-              <div className="flex justify-between text-[11px] text-slate-400">
+            <div className="pt-2 border-t border-white/[0.07] space-y-1.5">
+              <div className="flex justify-between text-[10px] text-slate-400">
                 <span>Projected scores</span>
                 <span className="font-mono text-cyan-300 tabular-nums">{preview.tokPerSec} tok/s</span>
               </div>
@@ -1570,8 +1570,8 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
                 { label: 'Reasoning', val: preview.reasoning, color: 'bg-emerald-400' },
                 { label: 'Safety', val: preview.safety, color: 'bg-amber-400' },
               ].map((b) => (
-                <div key={b.label} className="space-y-1">
-                  <div className="flex justify-between text-[11px]">
+                <div key={b.label} className="space-y-0.5">
+                  <div className="flex justify-between text-[10px]">
                     <span className="text-slate-400">{b.label}</span>
                     <span className="font-mono text-slate-200 tabular-nums">{b.val}</span>
                   </div>
@@ -1584,11 +1584,11 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
 
             {/* Contextual Notes */}
             {summary.notes.length > 0 && (
-              <div className="pt-3 border-t border-white/[0.07] space-y-1.5">
-                {summary.notes.slice(0, 3).map((note, idx) => {
+              <div className="pt-2 border-t border-white/[0.07] space-y-1">
+                {summary.notes.slice(0, 2).map((note, idx) => {
                   const isSynergy = note.startsWith('Synergy:');
                   return (
-                    <div key={idx} className="flex items-start gap-1.5 text-[11px] leading-snug text-slate-400">
+                    <div key={idx} className="flex items-start gap-1.5 text-[10px] leading-snug text-slate-400">
                       {isSynergy ? (
                         <Sparkles className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
                       ) : (
@@ -1602,8 +1602,8 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
             )}
           </div>
 
-          <div className="space-y-2 pt-3 border-t border-white/[0.07]">
-            <div className="flex justify-between text-[11px] font-mono tabular-nums">
+          <div className="shrink-0 p-2.5 sm:p-3.5 space-y-1 border-t border-white/[0.07] bg-[#050a12]">
+            <div className="flex justify-between text-[10px] font-mono tabular-nums">
               <span className="text-slate-400">Treasury</span>
               <span className={hasEnoughCash ? 'text-slate-200' : 'text-rose-400 font-semibold'}>
                 {gameState.infiniteCash ? '$∞' : `$${gameState.cash.toLocaleString()}`}
@@ -1613,17 +1613,17 @@ export const LlmPipelineStudio: React.FC<LlmPipelineStudioProps> = ({
               type="button"
               disabled={!canLaunch}
               onClick={handleLaunch}
-              className={`w-full py-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors ${
+              className={`w-full py-2 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                 canLaunch
                   ? 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'
                   : 'bg-slate-800/80 text-slate-500 cursor-not-allowed'
               }`}
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Launch LLM Pipeline (${summary.totalCost.toLocaleString()})</span>
+              <Play className="w-3 h-3 fill-current shrink-0" />
+              <span className="truncate">Launch (${summary.totalCost.toLocaleString()})</span>
             </button>
             {effectiveGpus === 0 && (
-              <p className="text-[11px] text-amber-300/90 text-center">
+              <p className="text-[10px] text-amber-300/90 text-center">
                 Allocate owned GPUs or add Cloud Burst in step 04.
               </p>
             )}

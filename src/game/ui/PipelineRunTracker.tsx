@@ -21,7 +21,7 @@ const SvgLineChart: React.FC<{
   if (!data || data.length < 2) {
     return (
       <div
-        className="w-full flex items-center justify-center text-xs text-slate-500 bg-[#070d17] rounded-lg border border-white/[0.06]"
+        className="modal-chart-fit w-full flex items-center justify-center text-xs text-slate-500 bg-[#070d17] rounded-lg border border-white/[0.06]"
         style={{ height }}
       >
         {emptyLabel}
@@ -48,7 +48,7 @@ const SvgLineChart: React.FC<{
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className="w-full rounded-lg bg-[#070d17] border border-white/[0.06]"
+      className="modal-chart-fit w-full rounded-lg bg-[#070d17] border border-white/[0.06]"
       style={{ height }}
       preserveAspectRatio="none"
     >
@@ -89,9 +89,9 @@ export const PipelineRunTracker: React.FC<PipelineRunTrackerProps> = ({
   const safeTotalSteps = Math.max(1, job.totalSteps || 1);
 
   return (
-    <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-5 bg-[#070d17]">
+    <div className="modal-body-fit flex-1 p-3 sm:p-5 overflow-y-auto space-y-3.5 bg-[#070d17]">
       {/* Run Summary Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/[0.07]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-2.5 border-b border-white/[0.07]">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-base sm:text-lg font-semibold text-white tracking-tight">
@@ -171,14 +171,14 @@ export const PipelineRunTracker: React.FC<PipelineRunTrackerProps> = ({
       {/* 5-Phase Execution Stepper */}
       {pipe && (
         <div className="space-y-2.5">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {pipe.phasePlan.map((phase) => {
               const isDone = job.daysCompleted >= phase.endDay || pipe.currentPhase === 'completed';
               const isActive = !isDone && pipe.currentPhase === phase.id;
               return (
                 <div
                   key={phase.id}
-                  className={`p-3 rounded-xl border transition-colors ${
+                  className={`p-2 sm:p-2.5 rounded-lg border transition-colors ${
                     isActive
                       ? 'bg-indigo-500/12 border-indigo-400/50'
                       : isDone
@@ -245,7 +245,7 @@ export const PipelineRunTracker: React.FC<PipelineRunTrackerProps> = ({
       )}
 
       {/* Live Telemetry Charts */}
-      <div className={`grid grid-cols-1 ${pipe ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-4`}>
+      <div className={`grid grid-cols-1 ${pipe ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-3`}>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-slate-200">Training & SFT loss</span>

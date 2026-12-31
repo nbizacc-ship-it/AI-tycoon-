@@ -90,7 +90,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "f02e71d22d08c3e6b79e0ef1e97f4ccb"
   }, {
     "url": "index.html",
-    "revision": "31ca3a372f46215fd6eca81ad6c2b927"
+    "revision": "4474340ac6bdd537c668195829882e6f"
   }, {
     "url": "apple-touch-icon.png",
     "revision": "d1b837977946c8dbc1391f49df78a88d"
@@ -146,10 +146,10 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "assets/industry_events_scene_1798358826119-CGen_aO0.jpg",
     "revision": null
   }, {
-    "url": "assets/index-uw9LXUfy.js",
+    "url": "assets/index-CBFoFAvs.js",
     "revision": null
   }, {
-    "url": "assets/index-BbuC9174.css",
+    "url": "assets/index-Bh2-lBxm.css",
     "revision": null
   }, {
     "url": "assets/hackathon_hall_scene_1798363721273-xA0LrKM3.jpg",

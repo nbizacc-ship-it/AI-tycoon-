@@ -72,11 +72,11 @@ export const TopHUD: React.FC<TopHUDProps> = ({
   };
 
   const pillCls =
-    'pointer-events-auto h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full bg-[#041421]/60 hover:bg-[#061d2f]/75 backdrop-blur-md border border-white/15 shadow-[0_6px_22px_rgba(0,0,0,0.3)] flex items-center gap-2 text-slate-100 transition-colors whitespace-nowrap shrink-0';
+    'hud-pill-fit pointer-events-auto h-8 sm:h-9 px-2.5 sm:px-3 rounded-full bg-[#041421]/60 hover:bg-[#061d2f]/75 backdrop-blur-md border border-white/15 shadow-[0_6px_22px_rgba(0,0,0,0.3)] flex items-center gap-1.5 sm:gap-2 text-slate-100 transition-colors whitespace-nowrap shrink-0';
 
   return (
-    <header className="absolute top-2 sm:top-3 left-0 right-0 z-30 pointer-events-none select-none pt-safe px-2 sm:px-5">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 sm:gap-3">
+    <header className="hud-top-wrap absolute top-1.5 sm:top-2.5 left-0 right-0 z-30 pointer-events-none select-none pt-safe px-2 sm:px-4">
+      <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 sm:gap-2.5">
         {/* 1. Treasury / Cash Capsule */}
         <button
           type="button"
@@ -89,11 +89,11 @@ export const TopHUD: React.FC<TopHUDProps> = ({
           aria-label={`Cash ${gameState.infiniteCash ? '$∞' : formatMoneyCompact(gameState.cash)}`}
           className={`${pillCls} cursor-pointer`}
         >
-          <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-white shrink-0">
-            <DollarSign className="w-3.5 h-3.5" />
+          <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white/15 flex items-center justify-center text-white shrink-0">
+            <DollarSign className="w-3 h-3" />
           </span>
           <span
-            className={`text-xs sm:text-[13px] font-mono font-semibold tabular-nums ${
+            className={`text-[11px] sm:text-xs font-mono font-semibold tabular-nums ${
               !gameState.infiniteCash && gameState.cash < 0 ? 'text-rose-300' : 'text-white'
             }`}
           >
@@ -113,11 +113,11 @@ export const TopHUD: React.FC<TopHUDProps> = ({
           aria-label={`Research ${gameState.unlockedResearchIds.length} unlocked, Reputation ${gameState.reputation}%`}
           className={`${pillCls} cursor-pointer hidden md:flex`}
         >
-          <GraduationCap className="w-4 h-4 text-slate-200/90 shrink-0" />
-          <span className="text-xs sm:text-[13px] font-mono font-semibold tabular-nums">
+          <GraduationCap className="w-3.5 h-3.5 text-slate-200/90 shrink-0" />
+          <span className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums">
             {gameState.unlockedResearchIds.length}
           </span>
-          <span className="text-[11px] font-mono text-cyan-200/80 border-l border-white/15 pl-2">
+          <span className="text-[10px] font-mono text-cyan-200/80 border-l border-white/15 pl-1.5">
             {gameState.reputation}%
           </span>
         </button>
@@ -134,22 +134,22 @@ export const TopHUD: React.FC<TopHUDProps> = ({
           aria-label={`Subscribers ${totalSubscribers.toLocaleString()}`}
           className={`${pillCls} cursor-pointer hidden sm:flex`}
         >
-          <Users className="w-4 h-4 text-slate-200/90 shrink-0" />
-          <span className="text-xs sm:text-[13px] font-mono font-semibold tabular-nums">
+          <Users className="w-3.5 h-3.5 text-slate-200/90 shrink-0" />
+          <span className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums">
             {totalSubscribers.toLocaleString().replace(/,/g, ' ')}
           </span>
         </button>
 
         {/* 4. Live Date & Speed Capsule */}
         <div
-          className={`${pillCls} gap-1.5 sm:gap-2.5`}
+          className={`${pillCls} gap-1.5 sm:gap-2`}
           title={`Simulation Date: ${fullDateTitle}`}
         >
-          <Calendar className="w-3.5 h-3.5 text-cyan-300/90 shrink-0" />
-          <span className="text-xs sm:text-[13px] font-mono font-semibold tabular-nums text-white">
+          <Calendar className="w-3 h-3 text-cyan-300/90 shrink-0" />
+          <span className="text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-white">
             {numericDate}
           </span>
-          <div className="h-4 w-px bg-white/15 mx-0.5" />
+          <div className="h-3.5 w-px bg-white/15" />
           <div className="flex items-center gap-0.5">
             {(
               [
@@ -171,11 +171,11 @@ export const TopHUD: React.FC<TopHUDProps> = ({
                   }}
                   title={title}
                   aria-label={label}
-                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`hud-speed-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     isSelected ? activeCls : 'text-slate-300/80 hover:text-white hover:bg-white/10'
                   }`}
                 >
-                  <Icon className="w-3 h-3" />
+                  <Icon className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                 </button>
               );
             })}
@@ -183,7 +183,7 @@ export const TopHUD: React.FC<TopHUDProps> = ({
         </div>
 
         {/* 5. Company & Utility Controls Capsule */}
-        <div className={`${pillCls} pr-1.5 sm:pr-2 gap-1.5 sm:gap-2`}>
+        <div className={`${pillCls} pr-1 sm:pr-1.5 gap-1 sm:gap-1.5`}>
           <button
             type="button"
             onClick={() => {
@@ -194,13 +194,13 @@ export const TopHUD: React.FC<TopHUDProps> = ({
             title={`${gameState.companyName} · ${gameState.founderName}`}
             className="flex items-center gap-1.5 text-left cursor-pointer hover:text-cyan-200 transition-colors"
           >
-            <Building2 className="w-4 h-4 text-slate-200/90 shrink-0" />
-            <span className="text-xs font-semibold tracking-tight max-w-[96px] sm:max-w-[130px] truncate">
+            <Building2 className="w-3.5 h-3.5 text-slate-200/90 shrink-0" />
+            <span className="text-[11px] sm:text-xs font-semibold tracking-tight max-w-[74px] sm:max-w-[110px] truncate">
               {gameState.companyName}
             </span>
           </button>
 
-          <div className="h-4 w-px bg-white/15" />
+          <div className="h-3.5 w-px bg-white/15" />
 
           <button
             type="button"
@@ -210,9 +210,9 @@ export const TopHUD: React.FC<TopHUDProps> = ({
             }}
             title={audioEnabled ? 'Mute Audio' : 'Unmute Audio'}
             aria-label={audioEnabled ? 'Mute Audio' : 'Unmute Audio'}
-            className="hidden sm:flex w-7 h-7 rounded-full items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="hud-util-btn hidden sm:flex w-6 h-6 rounded-full items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
-            {audioEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+            {audioEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3 text-slate-400" />}
           </button>
 
           <button
@@ -224,11 +224,11 @@ export const TopHUD: React.FC<TopHUDProps> = ({
             }}
             title="Notifications"
             aria-label="Notifications"
-            className="relative w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="hud-util-btn relative w-6 h-6 rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
-            <Bell className="w-3.5 h-3.5" />
+            <Bell className="w-3 h-3" />
             {unreadNotifsCount > 0 && (
-              <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#041421]" />
+              <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-rose-500 ring-1 ring-[#041421]" />
             )}
           </button>
 
@@ -241,9 +241,9 @@ export const TopHUD: React.FC<TopHUDProps> = ({
             }}
             title="Menu / Save (Esc)"
             aria-label="Open menu and save options"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="hud-util-btn w-6 h-6 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
-            <Menu className="w-3.5 h-3.5" />
+            <Menu className="w-3 h-3" />
           </button>
         </div>
       </div>

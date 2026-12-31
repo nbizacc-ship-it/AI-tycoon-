@@ -268,13 +268,13 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
 
   // Minimalist glass hotspot dot class
   const hotspotDotCls =
-    'w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#041421]/65 hover:bg-[#08253a]/90 backdrop-blur-md border border-white/25 hover:border-cyan-300/70 text-white shadow-[0_6px_18px_rgba(0,0,0,0.45)] flex items-center justify-center transition-all group-hover:scale-110';
+    'stage-hotspot-fit w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#041421]/65 hover:bg-[#08253a]/90 backdrop-blur-md border border-white/25 hover:border-cyan-300/70 text-white shadow-[0_6px_18px_rgba(0,0,0,0.45)] flex items-center justify-center transition-all group-hover:scale-110';
   const hotspotLabelCls =
     'mt-1 px-2 py-0.5 rounded-full bg-[#041421]/75 backdrop-blur-md text-[9px] sm:text-[10px] font-medium text-slate-200 border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none';
 
   return (
     <div
-      className="relative w-full h-full overflow-hidden stage-ocean-bg flex items-center justify-center select-none touch-none px-4 sm:px-10 py-14 sm:py-16"
+      className="stage-outer-fit relative w-full h-full overflow-hidden stage-ocean-bg flex items-center justify-center select-none touch-none px-3 sm:px-6 py-10 sm:py-12"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -295,7 +295,7 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
 
       {/* Floating Minimalist 2.5D Isometric Diorama */}
       <div
-        className="relative w-full max-w-[min(88vw,980px)] max-h-[calc(100dvh-116px)] aspect-[16/10] transition-transform duration-150 ease-out flex items-center justify-center rounded-2xl overflow-hidden shadow-[0_32px_72px_rgba(2,10,18,0.8)] ring-1 ring-white/15"
+        className="stage-diorama-fit relative w-full max-w-[min(92vw,960px)] max-h-[calc(100dvh-96px)] aspect-[16/10] transition-transform duration-150 ease-out flex items-center justify-center rounded-2xl overflow-hidden shadow-[0_32px_72px_rgba(2,10,18,0.8)] ring-1 ring-white/15"
         style={{
           transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
           transformOrigin: 'center center',
@@ -550,7 +550,7 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                   }}
                 >
                   <div className="relative rounded-full ring-1 ring-white/25 shadow-lg">
-                    <AvatarGenerator seed={emp.avatarSeed || (idx + 1) * 313} size={26} />
+                    <AvatarGenerator seed={emp.avatarSeed || (idx + 1) * 313} size={22} />
                     <span className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#041421] ${meta?.dotColor || 'bg-emerald-400'}`} />
                   </div>
                   <span className="mt-0.5 px-1.5 py-px rounded-full bg-[#041421]/70 backdrop-blur-sm border border-white/10 text-[8px] font-medium text-slate-200 whitespace-nowrap">
@@ -637,14 +637,14 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
 
       {/* Discreet Multi-Room Switcher for Tier 3+ (Top-Right Edge, translucent) */}
       {gameState.officeTier >= 3 && (
-        <div className="absolute top-14 sm:top-16 right-3 sm:right-5 z-20 flex items-center gap-0.5 p-0.5 rounded-full bg-[#041421]/50 backdrop-blur-md border border-white/15 shadow-lg">
+        <div className="stage-room-fit absolute top-11 sm:top-12 right-3 sm:right-4 z-20 flex items-center gap-0.5 p-0.5 rounded-full bg-[#041421]/50 backdrop-blur-md border border-white/15 shadow-lg">
           <button
             type="button"
             onClick={() => {
               soundManager.playClick();
               setActiveRoomView('primary');
             }}
-            className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
+            className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
               activeRoomView === 'primary' ? 'bg-white/20 text-white' : 'text-slate-300/75 hover:text-white'
             }`}
           >
@@ -656,7 +656,7 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
               soundManager.playClick();
               setActiveRoomView('lab');
             }}
-            className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
+            className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
               activeRoomView === 'lab' ? 'bg-white/20 text-white' : 'text-slate-300/75 hover:text-white'
             }`}
           >
@@ -669,7 +669,7 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 setActiveRoomView('datacenter');
               }}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
+              className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
                 activeRoomView === 'datacenter' ? 'bg-white/20 text-white' : 'text-slate-300/75 hover:text-white'
               }`}
             >
@@ -680,7 +680,7 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
       )}
 
       {/* Discreet Espresso Boost + Camera Controls tucked cleanly in bottom-right */}
-      <div className="hidden sm:flex absolute bottom-16 right-4 z-20 items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
+      <div className="stage-controls-fit hidden min-[740px]:flex absolute bottom-12 sm:bottom-14 right-3 sm:right-4 z-20 items-center gap-1 opacity-65 hover:opacity-100 transition-opacity">
         {onOrderCoffeeBoost && (
           <button
             type="button"
