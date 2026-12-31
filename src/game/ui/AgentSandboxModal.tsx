@@ -787,14 +787,29 @@ export const AgentSandboxModal: React.FC<AgentSandboxModalProps> = ({
                     <p className="text-[11px] leading-snug">{activeResult.summary}</p>
 
                     <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-                      <span className="px-2 py-0.5 rounded bg-white border border-black/15 font-bold">
-                        +{activeResult.reputationDelta} Rep
-                      </span>
-                      {activeResult.grantBonus > 0 && (
-                        <span className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">
-                          +${activeResult.grantBonus.toLocaleString()} Grant
-                        </span>
-                      )}
+                      {(() => {
+                        const grantKey = `${model.id}:${activeResult.objective}`;
+                        const alreadyClaimed = (gameState.claimedSandboxGrants || []).includes(grantKey);
+                        if (alreadyClaimed) {
+                          return (
+                            <span className="px-2 py-0.5 rounded bg-slate-200 border border-slate-400 text-slate-700 font-bold">
+                              Grant Already Claimed
+                            </span>
+                          );
+                        }
+                        return (
+                          <>
+                            <span className="px-2 py-0.5 rounded bg-white border border-black/15 font-bold">
+                              +{activeResult.reputationDelta} Rep
+                            </span>
+                            {activeResult.grantBonus > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">
+                                +${activeResult.grantBonus.toLocaleString()} Grant
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
                       {activeResult.overthinkingPenalty >= 1.55 && (
                         <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-950 font-bold">
                           Overthinking {activeResult.overthinkingPenalty}x

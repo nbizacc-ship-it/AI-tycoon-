@@ -15,7 +15,6 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -30,7 +29,7 @@ export default defineConfig(() => {
           theme_color: '#0b0f19',
           background_color: '#0b0f19',
           display: 'standalone',
-          orientation: 'any',
+          orientation: 'landscape',
           start_url: '/',
           scope: '/',
           icons: [
@@ -55,7 +54,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,json}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,woff,woff2,json}'],
           globIgnores: ['**/assets/aistudio/**', '**/*.zip'],
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
           navigateFallback: '/index.html',

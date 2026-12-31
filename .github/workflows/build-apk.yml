@@ -29,37 +29,73 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK 37
+      - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools platforms;android-37 build-tools;37.0.0'
 
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
-
-      - name: Install dependencies
+      - name: Install Android SDK 37 (handles android-37 and android-37.0 naming)
+        shell: bash
         run: |
-          if [ -f "package-lock.json" ]; then
-            npm ci --legacy-peer-deps || npm install --legacy-peer-deps
-          else
-            npm install --legacy-peer-deps
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager)"
           fi
 
-      - name: Run unit tests
-        run: npx tsx --test src/game/simulation/rules.test.ts
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+
+          "$SDKMANAGER" --install "platform-tools"
+
+          # Install API 37 platform (Google may publish as android-37 or android-37.0)
+          if ! "$SDKMANAGER" --install "platforms;android-37"; then
+            "$SDKMANAGER" --install "platforms;android-37.0"
+          fi
+
+          # Ensure platforms/android-37 exists so Gradle/AGP 9 always resolves android-37
+          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
+          fi
+
+          # Install build-tools 37.0.0, falling back to latest available 37.x build-tools
+          if ! "$SDKMANAGER" --install "build-tools;37.0.0"; then
+            LATEST_BT="$("$SDKMANAGER" --list 2>/dev/null | grep -oE 'build-tools;37\.[0-9.]+' | sort -V | tail -n 1 || true)"
+            if [ -n "$LATEST_BT" ]; then
+              "$SDKMANAGER" --install "$LATEST_BT"
+            else
+              "$SDKMANAGER" --install "build-tools;36.0.0"
+            fi
+          fi
+
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
+
+      - name: Install npm dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "package-lock.json" ]; then
+            npm ci --no-audit --no-fund --legacy-peer-deps || npm install --no-audit --no-fund --legacy-peer-deps
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
+
+      - name: Type-check & run unit tests
+        run: |
+          npm run lint
+          npx tsx --test src/game/simulation/rules.test.ts src/game/simulation/features.test.ts src/game/simulation/extendedFeatures.test.ts src/game/simulation/llmPipeline.test.ts
 
       - name: Build web bundle
         run: npm run build
 
       - name: Clean unused assets from APK web bundle (keep crab mascot)
-        run: |
-          rm -f dist/ai-tycoon-netlify.zip
-          if [ -d "dist/assets/aistudio" ]; then
-            find dist/assets/aistudio -type f ! -name 'images_e995c459.jpeg' -delete
-          fi
+        run: node scripts/prepare-android.mjs --clean-web
 
       - name: Add Android platform (if not present)
+        shell: bash
         run: |
+          set -euo pipefail
           if [ ! -d "android" ]; then
             npx cap add android
           fi
@@ -67,32 +103,72 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Ensure Gradle wrapper is executable
-        run: chmod +x android/gradlew
-
-      - name: Configure Gradle memory
+      - name: Prepare Android project (landscape lock, AGP 9 & SDK config)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
         run: |
-          mkdir -p ~/.gradle
-          echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> ~/.gradle/gradle.properties
-
-      - name: Build Debug APK (ready to install)
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Build Release APK (unsigned, optional)
-        continue-on-error: true
-        working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
-
-      - name: Collect APK artifacts
-        run: |
-          mkdir -p apk-output
-          cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/ai-tycoon-debug.apk
-          if [ -f "android/app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
-            cp android/app/build/outputs/apk/release/app-release-unsigned.apk apk-output/ai-tycoon-release-unsigned.apk
-          elif [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk apk-output/ai-tycoon-release.apk
+          set -euo pipefail
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/ai-tycoon-release.keystore
+            export KEYSTORE_PATH="/tmp/ai-tycoon-release.keystore"
+            echo "HAS_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_RELEASE_SIGNING=false" >> "$GITHUB_ENV"
           fi
+          node scripts/prepare-android.mjs
+
+      - name: Ensure Gradle wrapper is executable & configure memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x android/gradlew
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties << 'EOF'
+          org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8
+          org.gradle.daemon=false
+          org.gradle.parallel=true
+          EOF
+
+      - name: Build Debug APK (ready to install on Android)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Build Signed Release APK (when keystore secrets are configured)
+        if: env.HAS_RELEASE_SIGNING == 'true'
+        working-directory: android
+        env:
+          KEYSTORE_PATH: /tmp/ai-tycoon-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Collect & verify APK artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf apk-output
+          mkdir -p apk-output
+
+          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$DEBUG_APK" ]; then
+            echo "ERROR: Expected debug APK not found at $DEBUG_APK"
+            exit 1
+          fi
+          cp "$DEBUG_APK" apk-output/ai-tycoon-debug.apk
+          unzip -t apk-output/ai-tycoon-debug.apk > /dev/null
+
+          RELEASE_APK="android/app/build/outputs/apk/release/app-release.apk"
+          if [ -f "$RELEASE_APK" ]; then
+            cp "$RELEASE_APK" apk-output/ai-tycoon-release.apk
+            unzip -t apk-output/ai-tycoon-release.apk > /dev/null
+          fi
+
+          rm -f /tmp/ai-tycoon-release.keystore
           ls -lh apk-output/
 
       - name: Upload Debug APK artifact
@@ -100,14 +176,16 @@ jobs:
         with:
           name: ai-tycoon-debug-apk
           path: apk-output/ai-tycoon-debug.apk
+          if-no-files-found: error
           retention-days: 30
 
-      - name: Upload Release APK artifact
-        if: hashFiles('apk-output/ai-tycoon-release*.apk') != ''
+      - name: Upload Signed Release APK artifact
+        if: hashFiles('apk-output/ai-tycoon-release.apk') != ''
         uses: actions/upload-artifact@v4
         with:
           name: ai-tycoon-release-apk
-          path: apk-output/ai-tycoon-release*.apk
+          path: apk-output/ai-tycoon-release.apk
+          if-no-files-found: error
           retention-days: 30
 
       - name: Publish GitHub Release on version tags

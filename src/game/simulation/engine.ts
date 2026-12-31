@@ -32,7 +32,29 @@ import {
   syncFinancialEstimates,
   EMPLOYEE_ROLE_META,
   createBreakingHeadline,
+  calculateClusterThermals,
+  evaluateAnnualAiOscars,
+  generateStudioCrisis,
 } from './rules';
+import {
+  getDaysInMonth,
+  toDayStamp,
+  createBlackoutIncident,
+  createDynamicIndustryEvent,
+  getMarketPressureMultiplier,
+  calculateAllocatedGpuCount,
+} from './features';
+import {
+  advancePipelineTelemetry,
+  applyPipelineModifiersToBenchmarks,
+  buildPipelineLineageSummary,
+} from './llmPipeline';
+import {
+  advanceAutopilotTaskStep,
+  createOfficeChaosEvent,
+  createRivalShowdownEncounter,
+  syncCrabHqUnlocks,
+} from './extendedFeatures';
 
 const UNIVERSITIES = [
   'Stanford University', 'MIT CSAIL', 'UC Berkeley EECS', 'Carnegie Mellon (CMU)',
@@ -367,8 +389,8 @@ export function advanceDate(date: GameDate): { newDate: GameDate; isNewMonth: bo
   let isNewMonth = false;
   let isNewYear = false;
 
-  const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  const maxDays = daysInMonth[month - 1];
+  // AT-10: Real Gregorian leap-year calendar (Feb 29 included)
+  const maxDays = getDaysInMonth(year, month);
 
   if (day > maxDays) {
     day = 1;
@@ -485,67 +507,143 @@ export function tickSimulation(state: GameState): GameState {
     }
   }
 
-  // 3. Progress Active Real-Life Training Job
+  // 3. Progress Active Real-Life Training Job (AT-05 & AT-16: verify live GPU cluster capacity)
+  let trainingCompletedToday = false;
   if (newState.activeTrainingJob) {
     const job = newState.activeTrainingJob;
-    job.daysCompleted += 1;
+    const ownedOrRentedGpus = calculateAllocatedGpuCount(newState);
+    const customAsicChips = (newState.customAsics || []).reduce(
+      (s, a) => s + (a.isTapedOut ? Math.max(0, a.producedChipsCount || 0) : 0),
+      0
+    );
+    const burstGpus = Math.max(0, job.cloudBurstGpus || 0);
+    const availableGpus = ownedOrRentedGpus + customAsicChips + burstGpus;
 
-    // Advance steps realistically based on throughput
-    const stepsPerDay = Math.round(job.totalSteps / Math.max(1, job.totalDays));
-    job.currentStep = Math.min(job.totalSteps, job.currentStep + stepsPerDay);
-    const progressFrac = Math.min(1.0, job.currentStep / Math.max(1, job.totalSteps));
-
-    // Realistic loss decay: L(t) = 4.25 * exp(-3.2 * t) + 1.15 + noise
-    const baseLoss = 4.25 * Math.exp(-3.2 * progressFrac) + 1.12;
-    const noise = (Math.random() * 0.04 - 0.02);
-    job.currentLoss = +(baseLoss + noise).toFixed(3);
-    job.lossHistory.push(job.currentLoss);
-
-    // Validation Perplexity = exp(loss)
-    job.validationPerplexity = +(Math.exp(job.currentLoss)).toFixed(2);
-    job.perplexityHistory.push(job.validationPerplexity);
-
-    // Learning rate cosine schedule
-    const peakLr = job.trainingHyperparams.learningRate;
-    const minLr = peakLr * 0.1;
-    job.learningRateNow = +(minLr + 0.5 * (peakLr - minLr) * (1 + Math.cos(Math.PI * progressFrac))).toExponential(2);
-
-    // Checkpoint save triggers
-    const milestoneSteps = [
-      Math.round(job.totalSteps * 0.25),
-      Math.round(job.totalSteps * 0.5),
-      Math.round(job.totalSteps * 0.75),
-    ];
-    for (const ms of milestoneSteps) {
-      if (job.currentStep >= ms && !job.checkpointsSaved.includes(ms)) {
-        job.checkpointsSaved.push(ms);
+    if (availableGpus <= 0) {
+      // Pause job if all GPUs were sold/returned — never complete with zero compute
+      if (newDate.day % 5 === 1) {
         newState.notifications.unshift({
-          id: `notif_ckpt_${Date.now()}_${ms}`,
+          id: `notif_train_paused_${Date.now()}`,
           date: newDate,
-          title: `Checkpoint Saved: Step ${ms}`,
-          message: `Saved model weights shard for ${job.modelName}. Validation PPL: ${job.validationPerplexity}.`,
-          type: 'info',
-          read: true,
+          title: `Training Paused: No GPUs Available`,
+          message: `${job.modelName} is stalled because all cluster GPUs were sold or returned. Acquire or rent compute to resume.`,
+          type: 'warning',
+          read: false,
+        });
+      }
+    } else {
+      const thermals = calculateClusterThermals(
+        newState.hardwareInventory,
+        newState.customAsics,
+        true,
+        newState.coolingTier || 'air',
+        newState.powerMode || 'standard'
+      );
+      const requiredGpus = Math.max(1, job.allocatedGpus || 1);
+      const capacityRatio = Math.min(1.25, availableGpus / requiredGpus);
+      const speedMult = Math.max(0.2, thermals.speedMultiplier * capacityRatio);
+      job.daysCompleted = +(job.daysCompleted + speedMult).toFixed(2);
+
+      // Advance steps realistically based on live capacity & thermal multiplier
+      const stepsPerDay = Math.max(1, Math.round((job.totalSteps / Math.max(1, job.totalDays)) * speedMult));
+      if (job.pipeline) {
+        const pipeRes = advancePipelineTelemetry(
+          job,
+          speedMult,
+          newState.unlockedResearchIds.includes('res_mixed_prec'),
+          newDate
+        );
+        trainingCompletedToday = pipeRes.completed;
+        if (pipeRes.phaseChangedTo && pipeRes.phaseChangedTo !== 'completed') {
+          const phaseTitles: Record<string, string> = {
+            pretraining: 'Pretraining Started',
+            sft: 'Instruction SFT Started',
+            alignment: `${job.pipeline.config.alignment.method.toUpperCase()} Alignment Started`,
+            evaluation: 'Eval & Red-Team Started',
+          };
+          const phaseTitle = phaseTitles[pipeRes.phaseChangedTo];
+          if (phaseTitle) {
+            newState.notifications.unshift({
+              id: `notif_phase_${Date.now()}_${pipeRes.phaseChangedTo}`,
+              date: newDate,
+              title: `${job.modelName}: ${phaseTitle}`,
+              message: `LLM pipeline advanced to ${pipeRes.phaseChangedTo.replace('_', ' ')} on day ${Math.round(job.daysCompleted)}.`,
+              type: 'info',
+              read: false,
+            });
+          }
+        }
+        if (pipeRes.spikeTriggered) {
+          newState.notifications.unshift({
+            id: `notif_spike_${Date.now()}`,
+            date: newDate,
+            title: `Loss Spike: ${job.modelName}`,
+            message: `Step ${pipeRes.spikeTriggered.step.toLocaleString()} jumped ${pipeRes.spikeTriggered.lossBefore} → ${pipeRes.spikeTriggered.lossAfter}. Open Live Run to rollback or clip gradients.`,
+            type: 'warning',
+            read: false,
+          });
+        }
+      } else {
+        job.currentStep = Math.min(job.totalSteps, job.currentStep + stepsPerDay);
+        trainingCompletedToday = job.daysCompleted >= job.totalDays || job.currentStep >= job.totalSteps;
+      }
+    }
+
+    if (!job.pipeline) {
+      const progressFrac = Math.min(1.0, job.currentStep / Math.max(1, job.totalSteps));
+
+      // Realistic loss decay: L(t) = 4.25 * exp(-3.2 * t) + 1.15 + noise
+      const baseLoss = 4.25 * Math.exp(-3.2 * progressFrac) + 1.12;
+      const noise = (Math.random() * 0.04 - 0.02);
+      job.currentLoss = +(baseLoss + noise).toFixed(3);
+      job.lossHistory.push(job.currentLoss);
+
+      // Validation Perplexity = exp(loss)
+      job.validationPerplexity = +(Math.exp(job.currentLoss)).toFixed(2);
+      job.perplexityHistory.push(job.validationPerplexity);
+
+      // Learning rate cosine schedule
+      const peakLr = job.trainingHyperparams.learningRate;
+      const minLr = peakLr * 0.1;
+      job.learningRateNow = +(minLr + 0.5 * (peakLr - minLr) * (1 + Math.cos(Math.PI * progressFrac))).toExponential(2);
+
+      // Checkpoint save triggers
+      const milestoneSteps = [
+        Math.round(job.totalSteps * 0.25),
+        Math.round(job.totalSteps * 0.5),
+        Math.round(job.totalSteps * 0.75),
+      ];
+      for (const ms of milestoneSteps) {
+        if (job.currentStep >= ms && !job.checkpointsSaved.includes(ms)) {
+          job.checkpointsSaved.push(ms);
+          newState.notifications.unshift({
+            id: `notif_ckpt_${Date.now()}_${ms}`,
+            date: newDate,
+            title: `Checkpoint Saved: Step ${ms}`,
+            message: `Saved model weights shard for ${job.modelName}. Validation PPL: ${job.validationPerplexity}.`,
+            type: 'info',
+            read: true,
+          });
+        }
+      }
+
+      // Gradient spike check if missing mixed precision
+      if (!newState.unlockedResearchIds.includes('res_mixed_prec') && progressFrac > 0.4 && !job.hadLossSpike && Math.random() < 0.12) {
+        job.hadLossSpike = true;
+        job.currentLoss += 1.4;
+        job.lossHistory.push(job.currentLoss);
+        newState.notifications.unshift({
+          id: `notif_spike_${Date.now()}`,
+          date: newDate,
+          title: 'Training Instability Detected',
+          message: 'Encountered gradient explosion! Researching Mixed Precision (BF16) and AdamW weight decay stabilizes loss.',
+          type: 'warning',
+          read: false,
         });
       }
     }
 
-    // Gradient spike check if missing mixed precision
-    if (!newState.unlockedResearchIds.includes('res_mixed_prec') && progressFrac > 0.4 && !job.hadLossSpike && Math.random() < 0.12) {
-      job.hadLossSpike = true;
-      job.currentLoss += 1.4;
-      job.lossHistory.push(job.currentLoss);
-      newState.notifications.unshift({
-        id: `notif_spike_${Date.now()}`,
-        date: newDate,
-        title: 'Training Instability Detected',
-        message: 'Encountered gradient explosion! Researching Mixed Precision (BF16) and AdamW weight decay stabilizes loss.',
-        type: 'warning',
-        read: false,
-      });
-    }
-
-    if (job.daysCompleted >= job.totalDays || job.currentStep >= job.totalSteps) {
+    if (trainingCompletedToday) {
       // Benchmark evaluation incorporating globalProductivityBonus
       const researchers = newState.employees.filter((e) => e.role === 'scientist');
       const bonus = newState.globalProductivityBonus ?? 0;
@@ -564,7 +662,7 @@ export function tickSimulation(state: GameState): GameState {
         avgSkill,
         job.activeParametersBillion
       );
-      const benchmarks = {
+      const rawBenchmarks = {
         ...baseBench,
         safety: Math.min(99, baseBench.safety + teamMods.safetyBenchmarkBonus),
         overallScore: Math.min(
@@ -573,6 +671,14 @@ export function tickSimulation(state: GameState): GameState {
         ),
         latencyTokensSec: Math.round(baseBench.latencyTokensSec * (1 + Math.min(0.3, teamMods.architectCount * 0.1))),
       };
+
+      const pipelineEval = job.pipeline
+        ? applyPipelineModifiersToBenchmarks(rawBenchmarks, job.pipeline)
+        : null;
+      const benchmarks = pipelineEval ? pipelineEval.benchmarks : rawBenchmarks;
+      if (job.pipeline && pipelineEval) {
+        job.pipeline.evalReport = pipelineEval.report;
+      }
 
       const newModel: TrainedModel = {
         id: `model_${Date.now()}`,
@@ -599,11 +705,24 @@ export function tickSimulation(state: GameState): GameState {
         agentHarnessType: job.hasAgentHarness ? (job.agentHarnessType || 'react_loop') : undefined,
         agentDefaultObjective: job.hasAgentHarness ? (job.agentDefaultObjective || 'escape_report') : undefined,
         fineTuneRuns: 0,
+        pipelineLineage: job.pipeline ? buildPipelineLineageSummary(job.pipeline) : undefined,
+        evalReport: pipelineEval?.report,
       };
 
       newState.trainedModels.push(newModel);
       newState.milestones.firstModelTrained = true;
-      newState.reputation = Math.min(100, newState.reputation + Math.round(benchmarks.overallScore / 9));
+      const contamPenalty = pipelineEval?.report.contaminationFlagged ? 4 : 0;
+      if (contamPenalty > 0) {
+        newState.notifications.unshift({
+          id: `notif_contam_${Date.now()}`,
+          date: newDate,
+          title: `Contamination Audit Flagged: ${job.modelName}`,
+          message: `Skipped decontamination triggered overlap warnings on MMLU/HumanEval. Reputation took a -${contamPenalty}% hit.`,
+          type: 'alert',
+          read: false,
+        });
+      }
+      newState.reputation = Math.max(0, Math.min(100, newState.reputation + Math.round(benchmarks.overallScore / 9) - contamPenalty));
 
       const shown = newState.shownHeadlineIds || [];
       if (!newState.pendingHeadline) {
@@ -695,13 +814,19 @@ export function tickSimulation(state: GameState): GameState {
   }
 
   // 4. Products Daily Growth, Churn, Enterprise Licensing, and Operational Economics
+  const marketPressure = getMarketPressureMultiplier(newState);
   for (const prod of newState.products) {
+    if (!Array.isArray(prod.enabledFeatures)) prod.enabledFeatures = [];
     const model = newState.trainedModels.find((m) => m.id === prod.modelId);
     const economics = calculateProductEconomics(prod, model, newState.brandAwareness, {
-      demandMultiplier: teamMods.productDemandMultiplier,
+      demandMultiplier: teamMods.productDemandMultiplier * marketPressure,
       churnReductionFactor: teamMods.churnReductionFactor,
       infraCostMultiplier: teamMods.infraCostMultiplier,
     });
+
+    // AT-19: Accrue daily feature maintenance liability so disabling before month close never skips billing
+    const dailyMaint = (economics.operationalBreakdown.featureMaintenance || 0) / 30;
+    prod.accruedFeatureMaintenance = +((prod.accruedFeatureMaintenance || 0) + dailyMaint).toFixed(2);
 
     const marketingMultiplier = newState.marketingCampaigns.reduce(
       (acc, c) => acc + (c.monthsRemaining > 0 ? c.subscriberMultiplier - 1 : 0),
@@ -718,7 +843,7 @@ export function tickSimulation(state: GameState): GameState {
       const fractionalPart = netDailyDelta - integerStep;
       const extraStep = Math.random() < fractionalPart ? 1 : 0;
       const finalChange = integerStep + extraStep;
-      prod.activeSubscribers = Math.max(5, prod.activeSubscribers + finalChange);
+      prod.activeSubscribers = Math.max(0, prod.activeSubscribers + finalChange);
     } else {
       prod.activeSubscribers = Math.max(0, prod.activeSubscribers);
     }
@@ -736,15 +861,22 @@ export function tickSimulation(state: GameState): GameState {
       prod.enterpriseMonthlyRevenue = 0;
     }
 
-    prod.monthlyApiTokensMillion = +(
-      economics.tokensMillion *
-      (Math.max(prod.activeSubscribers, 10) / Math.max(economics.subscribers, 10))
-    ).toFixed(1);
+    // AT-13: Use single consistent token volume for both revenue and hosting cost
+    prod.monthlyApiTokensMillion = economics.tokensMillion;
 
     const safeSubPrice = Number.isFinite(prod.monthlySubscriptionPrice) ? prod.monthlySubscriptionPrice : 0;
     const safeApiPrice = Number.isFinite(prod.apiPricePerMillionTokens) ? prod.apiPricePerMillionTokens : 0;
-    prod.monthlyServerCost = economics.monthlyServerCost;
-    prod.operationalCostBreakdown = economics.operationalBreakdown;
+    const livePlusAccruedMaint = Math.max(
+      economics.operationalBreakdown.featureMaintenance,
+      Math.round(prod.accruedFeatureMaintenance || 0)
+    );
+    const baseOpsWithoutMaint = Math.max(0, economics.monthlyServerCost - economics.operationalBreakdown.featureMaintenance);
+    prod.monthlyServerCost = baseOpsWithoutMaint + livePlusAccruedMaint;
+    prod.operationalCostBreakdown = {
+      ...economics.operationalBreakdown,
+      featureMaintenance: livePlusAccruedMaint,
+      total: prod.monthlyServerCost,
+    };
     prod.monthlyRevenue = Math.round(
       (prod.activeSubscribers * safeSubPrice) +
       (prod.monthlyApiTokensMillion * safeApiPrice) +
@@ -795,6 +927,17 @@ export function tickSimulation(state: GameState): GameState {
 
     if (newState.financialHistory.length > 24) {
       newState.financialHistory.pop();
+    }
+
+    // AT-17: Award gradual brand awareness from actual committed paid monthly marketing spend
+    if (newState.marketingMonthlySpend >= 2500) {
+      const organicGain = Math.min(4, Math.max(1, Math.floor(newState.marketingMonthlySpend / 5000)));
+      newState.brandAwareness = Math.min(100, newState.brandAwareness + organicGain);
+    }
+
+    // AT-19: Reset accrued feature maintenance counter after month close reconciliation
+    for (const prod of newState.products) {
+      prod.accruedFeatureMaintenance = 0;
     }
 
     if (fin.totalRevenue >= 1000000) {
@@ -913,16 +1056,16 @@ export function tickSimulation(state: GameState): GameState {
       newState.gameOverReason = `Bankruptcy: Cash reserves fell below $${insolvencyFloor.toLocaleString()} due to unsustainable hardware rental and payroll.`;
     }
 
-    // Progress Marketing Campaigns
+    // Progress Marketing Campaigns (AT-04: first month billed upfront with durationMonths-1 remaining)
     const activeCampaigns = [];
     for (const camp of newState.marketingCampaigns) {
-      camp.monthsRemaining -= 1;
       newState.brandAwareness = Math.min(100, newState.brandAwareness + camp.brandGrowthBonus);
+      camp.monthsRemaining -= 1;
       if (camp.monthsRemaining > 0) {
         activeCampaigns.push(camp);
       } else {
         newState.notifications.unshift({
-          id: `notif_camp_end_${Date.now()}`,
+          id: `notif_camp_end_${Date.now()}_${camp.id}`,
           date: newDate,
           title: `Marketing Campaign Concluded`,
           message: `Campaign "${camp.name}" has completed its run. Brand awareness reached ${newState.brandAwareness}%.`,
@@ -954,6 +1097,8 @@ export function tickSimulation(state: GameState): GameState {
       if (asic.tapeoutDaysRemaining <= 0) {
         asic.isTapedOut = true;
         asic.producedChipsCount = 16;
+        newState.pendingTapeOutRevealId = asic.id;
+        newState.isPaused = true;
         newState.notifications.unshift({
           id: `notif_asic_${Date.now()}_${asic.id}`,
           date: newDate,
@@ -964,6 +1109,138 @@ export function tickSimulation(state: GameState): GameState {
         });
       }
     }
+  }
+
+  // Progress Active Autonomous Crab Missions
+  if (newState.crabMissions && newState.crabMissions.length > 0) {
+    newState.crabMissions = newState.crabMissions.map((m) => {
+      if (m.status !== 'running') return m;
+      const nextDays = Math.max(0, m.daysRemaining - 1);
+      if (nextDays === 0) {
+        newState.notifications.unshift({
+          id: `notif_crab_${Date.now()}_${m.id}`,
+          date: newDate,
+          title: `Crab Agent Mission Complete: ${m.title}`,
+          message: `${m.modelName} finished! Open Crab Missions to claim $${m.cashReward.toLocaleString()} and +${m.repReward}% reputation.`,
+          type: 'success',
+          read: false,
+        });
+        return { ...m, daysRemaining: 0, status: 'completed' as const };
+      }
+      return { ...m, daysRemaining: nextDays };
+    });
+  }
+
+  // Annual AI Oscars Ceremony (December 20th)
+  if (
+    newDate.month === 12 &&
+    newDate.day === 20 &&
+    (newState.lastAwardYear || 0) < newDate.year &&
+    (newState.trainedModels.length > 0 || newState.products.length > 0) &&
+    !newState.pendingAwardsCeremony
+  ) {
+    newState.pendingAwardsCeremony = evaluateAnnualAiOscars(newState, newDate.year);
+    newState.lastAwardYear = newDate.year;
+    newState.isPaused = true;
+  }
+
+  // Occasional Studio Crisis / Blackout Protocol / Dynamic Industry Event (strict cooldowns, no stacking)
+  const dayStamp = toDayStamp(newDate);
+  const modalFree =
+    !newState.isPaused &&
+    !newState.pendingHeadline &&
+    !newState.pendingAwardsCeremony &&
+    !newState.pendingTapeOutRevealId &&
+    !newState.activeCrisis &&
+    !newState.activeBlackout &&
+    !newState.activeIndustryEvent &&
+    !newState.activeOfficeChaos &&
+    !newState.activeRivalShowdown &&
+    !newState.activeEventModal;
+
+  // Advance running Crab Autopilot task steps on the authoritative simulation clock
+  if (newState.autopilotTasks && newState.autopilotTasks.some((t) => t.status === 'running')) {
+    const nextTasks = [];
+    const nextHistory = [...(newState.autopilotHistory || [])];
+    for (const task of newState.autopilotTasks) {
+      if (task.status === 'running') {
+        const res = advanceAutopilotTaskStep(newState, task);
+        if (!newState.infiniteCash && res.costCharged > 0) {
+          newState.cash = Math.max(0, newState.cash - res.costCharged);
+        }
+        nextTasks.push(res.updated);
+        if (res.report && !nextHistory.some((h) => h.id === res.report!.id)) {
+          nextHistory.unshift(res.report);
+        }
+      } else {
+        nextTasks.push(task);
+      }
+    }
+    newState.autopilotTasks = nextTasks.slice(0, 8);
+    newState.autopilotHistory = nextHistory.slice(0, 25);
+  }
+
+  // Convert queued qualified leads smoothly into real product demand (bounded, never instant huge cash)
+  if ((newState.pendingQualifiedLeads || 0) > 0 && newState.products.length > 0 && newDate.day % 5 === 0) {
+    const convert = Math.min(newState.pendingQualifiedLeads || 0, Math.max(1, Math.ceil((newState.pendingQualifiedLeads || 0) * 0.25)));
+    newState.pendingQualifiedLeads = Math.max(0, (newState.pendingQualifiedLeads || 0) - convert);
+    newState.products[0] = {
+      ...newState.products[0],
+      activeSubscribers: newState.products[0].activeSubscribers + convert,
+    };
+  }
+
+  // Keep Crab HQ unlocks synced with verified company milestones
+  newState.crabHq = syncCrabHqUnlocks(newState);
+
+  if (
+    modalFree &&
+    dayStamp - (newState.lastBlackoutDayStamp || 0) >= 140 &&
+    calculateAllocatedGpuCount(newState) >= 2 &&
+    Math.random() < 0.008
+  ) {
+    newState.activeBlackout = createBlackoutIncident(newState);
+    newState.lastBlackoutDayStamp = dayStamp;
+    newState.isPaused = true;
+  } else if (
+    modalFree &&
+    dayStamp - (newState.lastIndustryEventDayStamp || 0) >= 75 &&
+    (newState.trainedModels.length > 0 || newState.products.length > 0) &&
+    Math.random() < 0.015
+  ) {
+    newState.activeIndustryEvent = createDynamicIndustryEvent(newState);
+    newState.lastIndustryEventDayStamp = dayStamp;
+    newState.isPaused = true;
+  } else if (
+    modalFree &&
+    dayStamp - (newState.lastOfficeChaosDayStamp || 0) >= 85 &&
+    (newState.employees.length > 0 || newState.trainedModels.length > 0) &&
+    Math.random() < 0.012
+  ) {
+    const chaos = createOfficeChaosEvent(newState);
+    if (chaos) {
+      newState.activeOfficeChaos = chaos;
+      newState.lastOfficeChaosDayStamp = dayStamp;
+      newState.isPaused = true;
+    }
+  } else if (
+    modalFree &&
+    dayStamp - (newState.lastShowdownDayStamp || 0) >= 120 &&
+    newState.trainedModels.length > 0 &&
+    Math.random() < 0.009
+  ) {
+    newState.activeRivalShowdown = createRivalShowdownEncounter(newState);
+    newState.lastShowdownDayStamp = dayStamp;
+    newState.isPaused = true;
+  } else if (
+    modalFree &&
+    dayStamp - (newState.lastCrisisDayStamp || 0) >= 95 &&
+    (newState.hardwareInventory.length > 0 || newState.employees.length > 0) &&
+    Math.random() < 0.01
+  ) {
+    newState.activeCrisis = generateStudioCrisis(newState);
+    newState.lastCrisisDayStamp = dayStamp;
+    newState.isPaused = true;
   }
 
   // Dynamically replenish freelance gigs

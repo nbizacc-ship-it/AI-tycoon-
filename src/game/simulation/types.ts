@@ -1,3 +1,9 @@
+import type {
+  LlmPipelineState,
+  PipelineEvaluationReport,
+  PipelineLineageSummary,
+} from './llmPipeline';
+
 export type GameMode = 'historical' | 'sandbox';
 export type EconomicDifficulty = 'relaxed' | 'standard' | 'hardcore';
 
@@ -223,6 +229,8 @@ export interface TrainedModel {
   agentDefaultObjective?: AgentEscapeObjective;
   fineTuneRuns?: number;
   lastEscapeResult?: AgentEscapeResult;
+  pipelineLineage?: PipelineLineageSummary;
+  evalReport?: PipelineEvaluationReport;
 }
 
 export interface ActiveTrainingJob {
@@ -262,6 +270,7 @@ export interface ActiveTrainingJob {
   hasAgentHarness?: boolean;
   agentHarnessType?: AgentHarnessType;
   agentDefaultObjective?: AgentEscapeObjective;
+  pipeline?: LlmPipelineState;
 }
 
 export type ProductCategory = 'chatbot' | 'api' | 'coding_assistant' | 'image_gen' | 'enterprise_agent';
@@ -320,6 +329,10 @@ export interface AIProduct {
   churnRate?: number; // monthly percentage e.g. 0.03 = 3%
   fineTuneCount?: number;
   lastFineTunedDate?: GameDate;
+  lastFineTuneDayStamp?: number;
+  appliedModelIds?: string[];
+  accruedFeatureMaintenance?: number;
+  claimedDemoEventIds?: string[];
   operationalCostBreakdown?: {
     inferenceServer: number;
     apiHosting: number;
@@ -371,6 +384,7 @@ export interface Employee {
   assignedSeatIndex?: number;
   status: 'working' | 'training' | 'break' | 'discussing';
   currentTaskLabel?: string;
+  retainedUntilYear?: number;
 }
 
 export interface CompetitorCompany {
@@ -649,4 +663,845 @@ export interface GameState {
     firstOpenSourceRelease?: boolean;
     firstAgentEscape?: boolean;
   };
+  // Obsidian Studio & Visual Immersion State
+  coolingTier?: CoolingTier;
+  powerMode?: PowerMode;
+  arenaHistory?: ArenaHistoryEntry[];
+  awardTrophies?: AwardTrophy[];
+  lastAwardYear?: number;
+  pendingAwardsCeremony?: AwardCeremony | null;
+  activeCrisis?: StudioCrisis | null;
+  lastCrisisDayStamp?: number;
+  crabMissions?: CrabMission[];
+  pendingTapeOutRevealId?: string | null;
+  pitchBonusUsedRounds?: string[];
+  // QA Exploit-Resistance & Idempotency Tracking
+  claimedSandboxGrants?: string[];
+  answeredChatOptionIds?: string[];
+  rewardedReelIds?: string[];
+  lastPostRewardDayStamp?: number;
+  claimedArenaMatchKeys?: string[];
+  crabMissionCooldowns?: Partial<Record<CrabMissionType, number>>;
+  completedCrabMissionHistory?: Array<{ id: string; title: string; modelName: string; cashReward: number; date: GameDate }>;
+  // Six New Interactive Feature Systems
+  activeBlackout?: BlackoutIncident | null;
+  blackoutHistory?: BlackoutDebrief[];
+  lastBlackoutDayStamp?: number;
+  activeFieldOp?: FieldOpInstance | null;
+  completedFieldOpIds?: string[];
+  fieldOpHistory?: FieldOpDebrief[];
+  gauntletRecords?: GauntletRecord[];
+  claimedDemoLaunchIds?: string[];
+  keynoteDemoHistory?: KeynoteDemoDebrief[];
+  activeExperiment?: ResearchExperiment | null;
+  experimentHistory?: ExperimentDebrief[];
+  completedExperimentNodeIds?: string[];
+  activeIndustryEvent?: IndustryEvent | null;
+  industryEventHistory?: IndustryEventRecord[];
+  lastIndustryEventDayStamp?: number;
+  gpuPriceMultiplier?: number;
+  gpuPriceMultiplierUntilDayStamp?: number;
+  marketPressureMultiplier?: number;
+  marketPressureUntilDayStamp?: number;
+  // Additional Mascot, Social & Emergent Gameplay Systems (Features 7–13)
+  autopilotTasks?: AutopilotTask[];
+  autopilotHistory?: AutopilotReport[];
+  crabCamRecordings?: CrabCamRecording[];
+  clawFeedPosts?: ClawFeedPost[];
+  rewardedClawFeedSourceIds?: string[];
+  crabHq?: CrabHqState;
+  activeOfficeChaos?: OfficeChaosEvent | null;
+  officeChaosHistory?: OfficeChaosRecord[];
+  lastOfficeChaosDayStamp?: number;
+  hackathonRecords?: HackathonRecord[];
+  claimedHackathonIds?: string[];
+  customerStoryHistory?: CustomerStoryRun[];
+  claimedCustomerStoryIds?: string[];
+  pendingQualifiedLeads?: number;
+  activeRivalShowdown?: RivalShowdownEncounter | null;
+  rivalShowdownHistory?: RivalShowdownRecord[];
+  resolvedShowdownIds?: string[];
+  lastShowdownDayStamp?: number;
 }
+
+export type CoolingTier = 'air' | 'airflow' | 'liquid';
+export type PowerMode = 'eco' | 'standard' | 'overclock';
+
+export interface ClusterThermalStatus {
+  tempC: number;
+  status: 'cool' | 'warm' | 'hot' | 'throttled';
+  statusLabel: string;
+  speedMultiplier: number;
+  powerMultiplier: number;
+  fanRpmPct: number;
+  loadPct: number;
+}
+
+export interface TrafficHubStat {
+  id: string;
+  city: string;
+  region: string;
+  x: number; // SVG map coord (0-1000)
+  y: number; // SVG map coord (0-460)
+  sharePct: number;
+  activeUsers: number;
+  tokensPerSec: number;
+  latencyMs: number;
+}
+
+export interface ArenaDuelRound {
+  id: string;
+  label: string;
+  metricKey: 'mmlu' | 'coding' | 'reasoning' | 'speed' | 'safety';
+  playerValue: number;
+  rivalValue: number;
+  unit: string;
+  winner: 'player' | 'rival' | 'tie';
+  commentary: string;
+}
+
+export interface ArenaDuelResult {
+  rivalId: string;
+  rivalName: string;
+  rivalModelName: string;
+  playerModelId: string;
+  playerModelName: string;
+  playerWins: number;
+  rivalWins: number;
+  overallWinner: 'player' | 'rival' | 'draw';
+  eloDelta: number;
+  reputationDelta: number;
+  rounds: ArenaDuelRound[];
+  strategyId?: GauntletStrategyId;
+  mode?: 'ranked' | 'exhibition';
+  date: GameDate;
+}
+
+export interface ArenaHistoryEntry {
+  id: string;
+  rivalName: string;
+  rivalModelName: string;
+  playerModelName: string;
+  overallWinner: 'player' | 'rival' | 'draw';
+  scoreLine: string;
+  eloDelta: number;
+  date: GameDate;
+}
+
+export interface VcTermSheet {
+  id: string;
+  roundId: 'seed' | 'series_a' | 'series_b' | 'series_c';
+  investorName: string;
+  partnerName: string;
+  partnerTitle: string;
+  archetype: 'founder_friendly' | 'blitzscale' | 'strategic';
+  cashAmount: number;
+  equityPct: number;
+  impliedValuation: number;
+  boardControl: string;
+  perkLabel: string;
+  perkType: 'hype' | 'reputation' | 'enterprise_cash';
+  perkValue: number;
+  accent: 'emerald' | 'amber' | 'cyan';
+  pitchNote: string;
+}
+
+export interface AwardCategory {
+  id: string;
+  title: string;
+  subtitle: string;
+  playerEntry: string;
+  playerScore: number;
+  rivalEntry: string;
+  rivalLab: string;
+  rivalScore: number;
+  playerWon: boolean;
+  trophyLabel: string;
+  repBonus: number;
+  hypeBonus: number;
+}
+
+export interface AwardCeremony {
+  year: number;
+  hostLine: string;
+  categories: AwardCategory[];
+  totalWins: number;
+  totalRepGain: number;
+  totalHypeGain: number;
+}
+
+export interface AwardTrophy {
+  id: string;
+  year: number;
+  categoryTitle: string;
+  entryName: string;
+}
+
+export interface StudioCrisisChoice {
+  id: string;
+  label: string;
+  description: string;
+  cost: number;
+  effectLabel: string;
+  cashDelta: number;
+  reputationDelta: number;
+  brandDelta: number;
+  hardwareHealthDelta: number;
+  trainingDaysPenalty: number;
+  setPowerEco?: boolean;
+  hireRetentionCost?: boolean;
+}
+
+export interface StudioCrisis {
+  id: string;
+  kind: 'thermal_spike' | 'power_brownout' | 'talent_poach';
+  title: string;
+  summary: string;
+  severity: 'elevated' | 'critical';
+  date: GameDate;
+  targetEmployeeName?: string;
+  choices: [StudioCrisisChoice, StudioCrisisChoice];
+}
+
+export type CrabMissionType = 'bug_bounty' | 'data_crawl' | 'safety_redteam';
+
+export interface CrabMission {
+  id: string;
+  type: CrabMissionType;
+  title: string;
+  description: string;
+  modelId: string;
+  modelName: string;
+  totalDays: number;
+  daysRemaining: number;
+  dispatchCost?: number;
+  cashReward: number;
+  repReward: number;
+  benchmarkBoost: number;
+  status: 'running' | 'completed';
+  startedDate: GameDate;
+}
+
+// ============================================================================
+// 1. BLACKOUT PROTOCOL — Interactive Datacenter Emergency
+// ============================================================================
+
+export type BlackoutRackStatus = 'critical' | 'warning' | 'nominal' | 'shed';
+
+export interface BlackoutRack {
+  id: string;
+  label: string;
+  workloadName: string;
+  workloadType: 'enterprise_sla' | 'inference_api' | 'training_job' | 'internal_eval';
+  priority: 'critical' | 'high' | 'low';
+  tempC: number;
+  powerKw: number;
+  capacityKw: number;
+  healthPct: number;
+  status: BlackoutRackStatus;
+  canMigrate: boolean;
+  isMigrated?: boolean;
+  isPaused?: boolean;
+  isShed?: boolean;
+}
+
+export interface BlackoutIncident {
+  id: string;
+  seed: number;
+  facilityName: string;
+  title: string;
+  summary: string;
+  severity: 'elevated' | 'critical';
+  date: GameDate;
+  ticksRemaining: number;
+  maxTicks: number;
+  coolingCapacityPct: number;
+  emergencyCoolingActive: boolean;
+  hasEmergencyCooling: boolean;
+  powerMode: PowerMode;
+  slaIntegrityPct: number;
+  emergencyCostAccrued: number;
+  spareCapacityKw: number;
+  racks: BlackoutRack[];
+  actionLog: string[];
+  status: 'active' | 'stabilized' | 'failed';
+  debrief?: BlackoutDebrief;
+}
+
+export interface BlackoutDebrief {
+  id: string;
+  title: string;
+  outcome: 'stabilized' | 'failed';
+  slaIntegrityPct: number;
+  cost: number;
+  repDelta: number;
+  healthDelta: number;
+  trainingDelayDays: number;
+  summary: string;
+  date: GameDate;
+}
+
+// ============================================================================
+// 2. CRAB FIELD OPS — Playable Agent Missions
+// ============================================================================
+
+export interface FieldOpEvidenceItem {
+  id: string;
+  label: string;
+  snippet: string;
+  isRelevant: boolean;
+  isIssue?: boolean;
+  qualityScore?: number;
+  isDuplicate?: boolean;
+}
+
+export interface FieldOpPatchOption {
+  id: string;
+  label: string;
+  description: string;
+  correctness: 'optimal' | 'partial' | 'broken';
+  feedback: string;
+}
+
+export interface FieldOpInstance {
+  id: string;
+  seed: number;
+  family: CrabMissionType;
+  title: string;
+  brief: string;
+  modelId: string;
+  modelName: string;
+  capabilityScore: number;
+  toolBonus: number;
+  dispatchCost: number;
+  step: 'investigate' | 'patch' | 'verify' | 'result';
+  evidence: FieldOpEvidenceItem[];
+  inspectedIds: string[];
+  selectedOptionId: string | null;
+  options: FieldOpPatchOption[];
+  testPassed: boolean | null;
+  verificationLog: string[];
+  score: number;
+  rewardClaimed: boolean;
+  cashReward: number;
+  repReward: number;
+  benchmarkBoost: number;
+  date: GameDate;
+}
+
+export interface FieldOpDebrief {
+  id: string;
+  family: CrabMissionType;
+  title: string;
+  modelName: string;
+  passed: boolean;
+  score: number;
+  cashReward: number;
+  repReward: number;
+  date: GameDate;
+}
+
+// ============================================================================
+// 3. MODEL ARENA: BLIND GAUNTLET
+// ============================================================================
+
+export type GauntletStrategyId =
+  | 'deep_think'
+  | 'fast_decode'
+  | 'tool_mastery'
+  | 'safety_first'
+  | 'parallel_swarm';
+
+export interface GauntletStrategyMeta {
+  id: GauntletStrategyId;
+  name: string;
+  advantage: string;
+  tradeoff: string;
+  computeCost: number;
+  modifiers: {
+    mmlu: number;
+    coding: number;
+    reasoning: number;
+    speed: number;
+    safety: number;
+  };
+}
+
+export interface GauntletRecord {
+  id: string;
+  matchKey: string;
+  mode: 'ranked' | 'exhibition';
+  playerModelId: string;
+  playerModelName: string;
+  rivalId: string;
+  rivalName: string;
+  rivalModelName: string;
+  strategy: GauntletStrategyId;
+  scoreLine: string;
+  overallWinner: 'player' | 'rival' | 'draw';
+  eloDelta: number;
+  reputationDelta: number;
+  computeCost: number;
+  date: GameDate;
+}
+
+// ============================================================================
+// 4. LIVE KEYNOTE: DEMO DISASTER
+// ============================================================================
+
+export type KeynoteDemoType = 'autonomous_agent' | 'coding_benchmark' | 'verified_slides';
+
+export interface KeynoteDemoOption {
+  id: KeynoteDemoType;
+  label: string;
+  description: string;
+  requiresHarness: boolean;
+  minRecommendedScore: number;
+  upsideLabel: string;
+  riskLabel: string;
+}
+
+export interface KeynoteDemoDebrief {
+  launchId: string;
+  productName: string;
+  modelName: string;
+  demoType: KeynoteDemoType;
+  reservedComputeTier: 'standard' | 'burst' | 'dedicated';
+  computeCost: number;
+  succeeded: boolean;
+  causeLabel: string;
+  summary: string;
+  leadSubscribers: number;
+  reputationDelta: number;
+  brandDelta: number;
+  date: GameDate;
+}
+
+// ============================================================================
+// 5. RESEARCH LAB: BREAKTHROUGH EXPERIMENTS
+// ============================================================================
+
+export type ExperimentDirectionId =
+  | 'dataset_cleaning'
+  | 'reasoning_sft'
+  | 'arch_modification'
+  | 'longer_training';
+
+export interface ResearchExperiment {
+  id: string;
+  seed: number;
+  direction: ExperimentDirectionId;
+  title: string;
+  problemStatement: string;
+  baselineModelId: string;
+  baselineModelName: string;
+  targetMetric: 'coding' | 'reasoning' | 'mmlu' | 'safety' | 'latencyTokensSec';
+  datasetBlend: DatasetBlend;
+  budgetCost: number;
+  status: 'completed' | 'kept' | 'discarded';
+  baselineScore: number;
+  newScore: number;
+  delta: number;
+  sideEffectLabel: string;
+  factorsSummary: string;
+  researchProgressBonus: number;
+  date: GameDate;
+}
+
+export interface ExperimentDebrief {
+  id: string;
+  title: string;
+  direction: ExperimentDirectionId;
+  baselineModelName: string;
+  targetMetric: string;
+  delta: number;
+  decision: 'kept' | 'discarded';
+  date: GameDate;
+}
+
+// ============================================================================
+// 6. DYNAMIC INDUSTRY EVENTS
+// ============================================================================
+
+export type IndustryEventCategory =
+  | 'gpu_supply_crisis'
+  | 'open_source_breakthrough'
+  | 'safety_scandal'
+  | 'talent_war'
+  | 'investor_frenzy'
+  | 'major_model_release';
+
+export interface IndustryEventChoice {
+  id: string;
+  label: string;
+  description: string;
+  cashCost: number;
+  effectLabel: string;
+  reputationDelta: number;
+  brandDelta: number;
+  cashDelta: number;
+  gpuPriceMultiplier?: number;
+  gpuPriceDurationDays?: number;
+  marketPressureMultiplier?: number;
+  marketPressureDurationDays?: number;
+  retainEmployee?: boolean;
+  loseEmployeeIfDeclined?: boolean;
+}
+
+export interface IndustryEvent {
+  id: string;
+  category: IndustryEventCategory;
+  title: string;
+  headline: string;
+  context: string;
+  affectedSystems: string[];
+  severity: 'market' | 'elevated' | 'critical';
+  date: GameDate;
+  targetEmployeeId?: string;
+  targetEmployeeName?: string;
+  rivalName?: string;
+  choices: [IndustryEventChoice, IndustryEventChoice];
+  resolvedChoiceId?: string;
+}
+
+export interface IndustryEventRecord {
+  id: string;
+  category: IndustryEventCategory;
+  title: string;
+  choiceLabel: string;
+  outcomeSummary: string;
+  date: GameDate;
+}
+
+// ============================================================================
+// 7. CRAB AUTOPILOT — Persistent Autonomous Task Board
+// ============================================================================
+
+export type AutopilotTemplateId =
+  | 'demo_readiness'
+  | 'rack_health_audit'
+  | 'dataset_quality_report'
+  | 'regression_sweep';
+
+export interface AutopilotStep {
+  id: string;
+  label: string;
+  status: 'pending' | 'running' | 'passed' | 'blocked' | 'failed';
+  detail: string;
+  computeCost: number;
+}
+
+export interface AutopilotTask {
+  id: string;
+  templateId: AutopilotTemplateId;
+  title: string;
+  objective: string;
+  modelId: string;
+  modelName: string;
+  budgetCap: number;
+  spentSoFar: number;
+  continueOnPartial: boolean;
+  status: 'queued' | 'running' | 'paused' | 'completed' | 'partial' | 'failed' | 'cancelled';
+  currentStepIndex: number;
+  steps: AutopilotStep[];
+  mood: 'focused' | 'confused' | 'celebrating' | 'blocked' | 'reporting';
+  statusLine: string;
+  startedDate: GameDate;
+  checksum: string;
+}
+
+export interface AutopilotReport {
+  id: string;
+  templateId: AutopilotTemplateId;
+  title: string;
+  modelName: string;
+  outcome: 'completed' | 'partial' | 'failed' | 'cancelled';
+  spent: number;
+  summary: string;
+  date: GameDate;
+  checksum: string;
+}
+
+// ============================================================================
+// 8. CRABCAM + CLAWFEED — Deterministic Replay Studio & Social Feed
+// ============================================================================
+
+export type ClawFeedCategory =
+  | 'crab_at_work'
+  | 'mission_accomplished'
+  | 'sandbox_escape'
+  | 'oops'
+  | 'model_showdown'
+  | 'build_in_public'
+  | 'office_life';
+
+export type CameraPresetId = 'follow' | 'wide' | 'over_shoulder' | 'equipment' | 'reveal';
+
+export interface CrabCamEvent {
+  t: number; // step index / seconds offset
+  label: string;
+  detail: string;
+  kind: 'start' | 'action' | 'obstacle' | 'breakthrough' | 'mistake' | 'recovery' | 'complete';
+}
+
+export interface CrabCamRecording {
+  id: string;
+  sourceActivityId: string;
+  sourceType: 'autopilot' | 'field_op' | 'arena_duel' | 'keynote_demo' | 'customer_story' | 'office_chaos';
+  title: string;
+  category: ClawFeedCategory;
+  outcomeLabel: string;
+  succeeded: boolean;
+  difficulty: number; // 1–5
+  events: CrabCamEvent[];
+  highlightIndices: number[];
+  trimStart: number;
+  trimEnd: number;
+  cameraPreset: CameraPresetId;
+  caption: string;
+  checksum: string;
+  publishedPostId?: string;
+  recordedDate: GameDate;
+}
+
+export interface ClawFeedComment {
+  id: string;
+  author: string;
+  handle: string;
+  role: 'developer' | 'researcher' | 'customer' | 'fan' | 'rival';
+  text: string;
+  replyText?: string;
+  opportunityType?: 'demo_request' | 'benchmark_challenge' | 'none';
+  opportunityClaimed?: boolean;
+}
+
+export interface ClawFeedPost {
+  id: string;
+  sourceActivityId: string;
+  recordingId?: string;
+  author: string;
+  handle: string;
+  isPlayer: boolean;
+  category: ClawFeedCategory;
+  tag: string;
+  title: string;
+  caption: string;
+  outcomeLabel: string;
+  cameraPreset: CameraPresetId;
+  durationSec: number;
+  checksum: string;
+  views: number;
+  likes: number;
+  shares: number;
+  watchThroughPct: number;
+  brandDelta: number;
+  leadsGenerated: number;
+  rewardClaimed: boolean;
+  comments: ClawFeedComment[];
+  postedDate: GameDate;
+}
+
+// ============================================================================
+// 9. CRAB HQ — Mascot Hangout, Cosmetics, Trophies & Scrapbook
+// ============================================================================
+
+export type CrabRoomThemeId = 'garage' | 'research_lab' | 'datacenter' | 'launch_stage' | 'championship';
+
+export interface CrabScrapbookEntry {
+  id: string;
+  title: string;
+  subtitle: string;
+  kind: 'escape' | 'mission' | 'arena' | 'research' | 'chaos' | 'hackathon' | 'story';
+  date: GameDate;
+}
+
+export interface CrabHqState {
+  equippedOutfitId: string;
+  equippedHatId: string;
+  equippedThemeId: CrabRoomThemeId;
+  unlockedCosmeticIds: string[];
+  unlockedThemeIds: CrabRoomThemeId[];
+  scrapbook: CrabScrapbookEntry[];
+  lastEmote: string;
+  emoteCount: number;
+}
+
+// ============================================================================
+// 10. OFFICE CHAOS — Contextual Humorous Office Moments
+// ============================================================================
+
+export type OfficeChaosId =
+  | 'crab_meeting_room'
+  | 'overenthusiastic_demo'
+  | 'gpu_delivery_day'
+  | 'benchmark_argument'
+  | 'mystery_package'
+  | 'whiteboard_war'
+  | 'friday_build_break';
+
+export interface OfficeChaosChoice {
+  id: string;
+  label: string;
+  description: string;
+  isCosmeticOnly: boolean;
+  effectLabel: string;
+  reputationDelta: number;
+  brandDelta: number;
+  cashDelta: number;
+  unlockCosmeticId?: string;
+  scrapbookNote?: string;
+}
+
+export interface OfficeChaosEvent {
+  id: string;
+  templateId: OfficeChaosId;
+  title: string;
+  summary: string;
+  castLine: string;
+  date: GameDate;
+  choices: [OfficeChaosChoice, OfficeChaosChoice, OfficeChaosChoice];
+  resolvedChoiceId?: string;
+}
+
+export interface OfficeChaosRecord {
+  id: string;
+  templateId: OfficeChaosId;
+  title: string;
+  choiceLabel: string;
+  outcomeSummary: string;
+  date: GameDate;
+}
+
+// ============================================================================
+// 11. COMMUNITY HACKATHONS — Recurring Time-Boxed Challenges
+// ============================================================================
+
+export type HackathonId =
+  | 'fix_the_build'
+  | 'research_sprint'
+  | 'tool_use_relay'
+  | 'efficiency_cup'
+  | 'safety_gauntlet'
+  | 'tiny_model';
+
+export type HackathonTier = 'none' | 'bronze' | 'silver' | 'gold';
+
+export interface HackathonBreakdown {
+  correctness: number;
+  completion: number;
+  latency: number;
+  costEfficiency: number;
+  safety: number;
+  total: number;
+}
+
+export interface HackathonRivalEntry {
+  labName: string;
+  modelName: string;
+  score: number;
+  simulated: true;
+}
+
+export interface HackathonRecord {
+  id: string;
+  challengeId: HackathonId;
+  title: string;
+  modelId: string;
+  modelName: string;
+  budgetSelected: 'lean' | 'balanced' | 'turbo';
+  breakdown: HackathonBreakdown;
+  rivals: HackathonRivalEntry[];
+  rank: number;
+  tier: HackathonTier;
+  researchCreditAwarded: number;
+  rewardClaimed: boolean;
+  date: GameDate;
+}
+
+// ============================================================================
+// 12. CUSTOMER FIELD STORIES — Playable Customer Use-Case Simulations
+// ============================================================================
+
+export type CustomerStoryId =
+  | 'bug_triage'
+  | 'retail_support'
+  | 'logistics_extract'
+  | 'research_lit'
+  | 'design_briefs'
+  | 'it_ticket';
+
+export interface CustomerStoryConfig {
+  priority: 'latency' | 'balanced' | 'quality';
+  humanReview: boolean;
+  enableTools: boolean;
+}
+
+export interface CustomerStoryRun {
+  id: string;
+  scenarioId: CustomerStoryId;
+  customerName: string;
+  problemSummary: string;
+  modelId: string;
+  modelName: string;
+  config: CustomerStoryConfig;
+  taskCompletion: number;
+  correctness: number;
+  latencyFit: number;
+  costFit: number;
+  safetyFit: number;
+  overallScore: number;
+  passed: boolean;
+  recommendedAction: 'pilot' | 'revise' | 'decline';
+  playerDecision?: 'pilot' | 'revise' | 'decline';
+  leadsAwarded: number;
+  rewardClaimed: boolean;
+  caseStudySummary: string;
+  date: GameDate;
+}
+
+// ============================================================================
+// 13. RIVAL SHOWDOWN — CEO Interviews & Verified Public Debates
+// ============================================================================
+
+export type ShowdownType =
+  | 'ceo_interview'
+  | 'benchmark_debate'
+  | 'launch_challenge'
+  | 'investor_roundtable'
+  | 'public_correction';
+
+export interface ShowdownChoice {
+  id: string;
+  strategy: 'verified_evidence' | 'acknowledge_limit' | 'explain_tradeoff' | 'defer_validation' | 'risky_claim';
+  label: string;
+  claimText: string;
+  factCheckRule: string;
+}
+
+export interface RivalShowdownEncounter {
+  id: string;
+  type: ShowdownType;
+  rivalName: string;
+  rivalLeader: string;
+  venue: string;
+  question: string;
+  contextMetricLabel: string;
+  contextMetricValue: string;
+  choices: ShowdownChoice[];
+  date: GameDate;
+}
+
+export interface RivalShowdownRecord {
+  id: string;
+  type: ShowdownType;
+  rivalName: string;
+  question: string;
+  choiceLabel: string;
+  factCheckPassed: boolean;
+  factCheckDetail: string;
+  reputationDelta: number;
+  brandDelta: number;
+  leadsDelta: number;
+  date: GameDate;
+}
+

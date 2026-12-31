@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { GameState, ResearchNode } from '../simulation/types';
+import { GameState, ResearchExperiment, ResearchNode } from '../simulation/types';
 import { RESEARCH_TREE } from '../simulation/constants';
 import { soundManager } from '../sound/audio';
 import { ResearchArchitectureVisual } from './ResearchVisuals';
+import { BreakthroughExperimentPanel } from './BreakthroughExperimentPanel';
+import researchSceneArt from '../../assets/images/research_lab_iso_1794389313093.jpg';
 import {
   X,
   FlaskConical,
@@ -19,12 +21,18 @@ interface ResearchModalProps {
   gameState: GameState;
   onClose: () => void;
   onStartResearch: (node: ResearchNode) => void;
+  onRunExperiment?: (exp: ResearchExperiment) => void;
+  onKeepExperiment?: (exp: ResearchExperiment) => void;
+  onDiscardExperiment?: () => void;
 }
 
 export const ResearchModal: React.FC<ResearchModalProps> = ({
   gameState,
   onClose,
   onStartResearch,
+  onRunExperiment,
+  onKeepExperiment,
+  onDiscardExperiment,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedNode, setSelectedNode] = useState<ResearchNode | null>(
@@ -63,16 +71,23 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-1.5 sm:p-4">
       <div className="relative w-full max-w-5xl h-[94dvh] sm:h-[85vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/80 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-purple-400 shrink-0">
+        <div className="relative h-16 sm:h-20 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between overflow-hidden shrink-0">
+          <img
+            src={researchSceneArt}
+            alt="AI research laboratory workspace"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#060912]/95 via-[#060912]/80 to-[#060912]/60" />
+          <div className="relative flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-600/35 border border-purple-400/50 flex items-center justify-center text-purple-300 shrink-0 backdrop-blur-sm">
               <FlaskConical className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-slate-100 tracking-tight truncate">
+              <h2 className="text-sm sm:text-base font-bold text-slate-100 tracking-tight truncate drop-shadow">
                 AI Research Laboratory
               </h2>
-              <p className="text-[11px] sm:text-xs text-slate-400 truncate hidden sm:block">
+              <p className="text-[11px] sm:text-xs text-slate-200/90 truncate hidden sm:block drop-shadow">
                 Unlock foundational breakthroughs, scaling laws, MoE architectures, and multimodal capabilities
               </p>
             </div>
@@ -83,7 +98,7 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
               onClose();
             }}
             aria-label="Close Research Lab"
-            className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
+            className="relative z-10 p-2 rounded-lg bg-black/45 hover:bg-black/70 border border-white/15 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -148,8 +163,17 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
             ))}
           </div>
 
-          {/* Middle: Research Nodes Cards */}
-          <div className="lg:flex-1 lg:overflow-y-auto p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 content-start">
+          {/* Middle: Research Nodes Cards + Breakthrough Experiments */}
+          <div className="lg:flex-1 lg:overflow-y-auto p-3 sm:p-4 space-y-4">
+            {onRunExperiment && onKeepExperiment && onDiscardExperiment && (
+              <BreakthroughExperimentPanel
+                gameState={gameState}
+                onRunExperiment={onRunExperiment}
+                onKeepExperiment={onKeepExperiment}
+                onDiscardExperiment={onDiscardExperiment}
+              />
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 content-start">
             {filteredTree.map((node) => {
               const unlocked = isUnlocked(node.id);
               const eligible = canResearch(node);
@@ -204,6 +228,7 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
                 </div>
               );
             })}
+            </div>
           </div>
 
           {/* Right/Bottom Column: Node Details & Start Action */}

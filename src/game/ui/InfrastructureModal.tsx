@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GameState, GpuSupplier, CustomAsicDesign } from '../simulation/types';
+import { GameState, GpuSupplier, CustomAsicDesign, CoolingTier, PowerMode } from '../simulation/types';
 import { GPU_CATALOG } from '../simulation/constants';
 import {
   calculateAvailableCompute,
@@ -7,10 +7,12 @@ import {
   calculateHardwareResaleValue,
   calculateRefurbishCost,
 } from '../simulation/rules';
+import { getGpuCatalogPriceMultiplier } from '../simulation/features';
 import { ENVIRONMENT_ASSETS } from '../world/assets';
 import { soundManager } from '../sound/audio';
 import { GpuCardVisual } from './GpuVisuals';
 import { CompanyLogo } from './CompanyLogos';
+import { GpuRackPanel } from './GpuRackPanel';
 import {
   X,
   Server,
@@ -36,6 +38,10 @@ interface InfrastructureModalProps {
   onReturnRentedHardware: (hardwareId: string, qty?: number) => void;
   onRefurbishHardware: (hardwareId: string) => void;
   onDesignCustomAsic: (design: CustomAsicDesign) => void;
+  onSetPowerMode?: (mode: PowerMode) => void;
+  onUpgradeCooling?: (tier: CoolingTier) => void;
+  onInspectAsicWafer?: (asicId: string) => void;
+  onTriggerBlackoutDrill?: () => void;
 }
 
 export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
@@ -47,6 +53,10 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
   onReturnRentedHardware,
   onRefurbishHardware,
   onDesignCustomAsic,
+  onSetPowerMode,
+  onUpgradeCooling,
+  onInspectAsicWafer,
+  onTriggerBlackoutDrill,
 }) => {
   const [selectedSupplier, setSelectedSupplier] = useState<GpuSupplier | 'all' | 'custom'>('all');
   const [bulkQty, setBulkQty] = useState<number>(1);
@@ -361,6 +371,18 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
                           <div className="text-[11px] font-mono text-slate-400 mt-1">
                             {asic.fabPartner} · {asic.targetTFlops} TFLOPs · {asic.producedChipsCount} chips in cluster
                           </div>
+                          {asic.isTapedOut && onInspectAsicWafer && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundManager.playClick();
+                                onInspectAsicWafer(asic.id);
+                              }}
+                              className="mt-2 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-[11px] font-medium text-indigo-200 cursor-pointer transition-colors"
+                            >
+                              Inspect Wafer Die →
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -371,6 +393,21 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
           ) : (
             /* STANDARD GPU CATALOG & FLEET MANAGEMENT */
             <div className="space-y-4">
+              {/* Interactive Dual-Fan Thermal Rack & Overclock Controls */}
+              {onSetPowerMode && onUpgradeCooling && (
+                <GpuRackPanel
+                  gameState={gameState}
+                  onSetPowerMode={onSetPowerMode}
+                  onUpgradeCooling={onUpgradeCooling}
+                  onTriggerBlackoutDrill={onTriggerBlackoutDrill}
+                />
+              )}
+              {getGpuCatalogPriceMultiplier(gameState) > 1.01 && (
+                <div className="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs font-mono text-amber-200">
+                  Market Alert: Global foundry supply crunch is raising new GPU spot prices by +{Math.round((getGpuCatalogPriceMultiplier(gameState) - 1) * 100)}%.
+                </div>
+              )}
+
               {/* Bulk Order Quantity Selector Bar */}
               <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-950 border border-emerald-700/40 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2 min-w-0">
@@ -429,11 +466,13 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
                 const ownedCount = ownedEntry?.quantityOwned || 0;
                 const rentedCount = ownedEntry?.quantityRented || 0;
                 const healthPercent = ownedEntry?.healthPercent ?? 100;
-                const bulkBuy = calculateBulkGpuCost(hw.buyCost, bulkQty);
+                const priceMult = getGpuCatalogPriceMultiplier(gameState);
+                const unitBuyCost = Math.round(hw.buyCost * priceMult);
+                const bulkBuy = calculateBulkGpuCost(unitBuyCost, bulkQty);
                 const canAffordBuy = gameState.infiniteCash || gameState.cash >= bulkBuy.totalCost;
                 const maxAffordable = gameState.infiniteCash
                   ? 64
-                  : Math.max(0, Math.min(256, Math.floor(gameState.cash / Math.max(1, hw.buyCost))));
+                  : Math.max(0, Math.min(256, Math.floor(gameState.cash / Math.max(1, unitBuyCost))));
                 const resaleValue = ownedEntry ? calculateHardwareResaleValue(hw, ownedEntry) : hw.resaleValue;
                 const sellQty = Math.min(bulkQty, ownedCount);
                 const returnQty = Math.min(bulkQty, rentedCount);
@@ -550,7 +589,7 @@ export const InfrastructureModal: React.FC<InfrastructureModalProps> = ({
                           }}
                           className="w-full py-1.5 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-700/50 text-emerald-300 text-[11px] font-mono font-bold cursor-pointer transition-all"
                         >
-                          Buy Max Affordable: x{maxAffordable} {hw.name} (${calculateBulkGpuCost(hw.buyCost, maxAffordable).totalCost.toLocaleString()})
+                          Buy Max Affordable: x{maxAffordable} {hw.name} (${calculateBulkGpuCost(unitBuyCost, maxAffordable).totalCost.toLocaleString()})
                         </button>
                       )}
 

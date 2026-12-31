@@ -2,6 +2,10 @@ import React, { useEffect } from 'react';
 import { BreakingHeadline } from '../simulation/types';
 import { soundManager } from '../sound/audio';
 import { Newspaper, Sparkles, ArrowRight, Quote, TrendingUp } from 'lucide-react';
+import keynoteScene from '../../assets/images/keynote_stage_scene_1798358824854.jpg';
+import blackoutScene from '../../assets/images/blackout_datacenter_scene_1798358824178.jpg';
+import industryScene from '../../assets/images/industry_events_scene_1798358826119.jpg';
+import awardsGalaArt from '../../assets/images/awards_gala_stage_1798363719893.jpg';
 
 interface BreakingNewsModalProps {
   headline: BreakingHeadline;
@@ -74,6 +78,15 @@ export const BreakingNewsModal: React.FC<BreakingNewsModalProps> = ({
 
   const formattedDate = `${String(headline.date.month).padStart(2, '0')}/${String(headline.date.day).padStart(2, '0')}/${headline.date.year}`;
 
+  const bgArt =
+    headline.tone === 'warning'
+      ? blackoutScene
+      : headline.tone === 'breakthrough'
+      ? keynoteScene
+      : headline.tone === 'triumph'
+      ? awardsGalaArt
+      : industryScene;
+
   return (
     <div
       className={`fixed inset-0 z-[120] flex flex-col justify-between bg-[#070b14] bg-gradient-to-b ${style.glow} text-slate-100 overflow-y-auto`}
@@ -81,8 +94,18 @@ export const BreakingNewsModal: React.FC<BreakingNewsModalProps> = ({
       aria-modal="true"
       aria-label={`Breaking News: ${headline.headline}`}
     >
+      {/* Subtle Full-Bleed Editorial Backdrop */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <img
+          src={bgArt}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover object-center opacity-25 scale-105"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#060910]/85 via-[#070b14]/75 to-[#060910]/95" />
+      </div>
       {/* Top Breaking Ticker Ribbon */}
-      <div className={`${style.banner} px-4 sm:px-8 py-2.5 flex items-center justify-between gap-3 border-b border-white/20 shadow-lg shrink-0`}>
+      <div className={`relative z-10 ${style.banner} px-4 sm:px-8 py-2.5 flex items-center justify-between gap-3 border-b border-white/20 shadow-lg shrink-0`}>
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="px-2 py-0.5 rounded bg-black/35 border border-white/30 text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] text-white shrink-0">
             ● Breaking

@@ -3,16 +3,17 @@ import { soundManager } from '../sound/audio';
 import { triggerHaptic } from '../../utils/haptics';
 import {
   Building2,
-  FlaskConical,
-  Cpu,
+  GraduationCap,
+  Plus,
   Server,
   Briefcase,
   Megaphone,
   Users,
   LineChart,
-  Globe2,
+  Trophy,
   Newspaper,
   Smartphone,
+  Terminal,
 } from 'lucide-react';
 
 export type ActiveNavTab =
@@ -32,56 +33,50 @@ export type ActiveNavTab =
 interface BottomNavProps {
   activeTab: ActiveNavTab;
   onSelectTab: (tab: ActiveNavTab) => void;
-  showSmartphoneShortcut?: boolean;
+  onOpenCrabMissions?: () => void;
+  onOpenSandbox?: () => void;
+  showSandboxShortcut?: boolean;
+  crabBadgeCount?: number;
   unreadChatCount?: number;
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
   onSelectTab,
+  onOpenCrabMissions,
+  onOpenSandbox,
+  showSandboxShortcut = false,
+  crabBadgeCount = 0,
   unreadChatCount = 0,
 }) => {
-  const navItems: { id: ActiveNavTab; label: string; shortLabel: string; icon: React.ReactNode }[] = [
-    { id: 'headquarters', label: 'Office', shortLabel: 'Office', icon: <Building2 className="w-4 h-4" /> },
-    { id: 'research', label: 'Research', shortLabel: 'R&D', icon: <FlaskConical className="w-4 h-4" /> },
-    { id: 'models', label: 'Model Lab', shortLabel: 'Models', icon: <Cpu className="w-4 h-4" /> },
-    { id: 'infrastructure', label: 'Hardware', shortLabel: 'GPUs', icon: <Server className="w-4 h-4" /> },
-    { id: 'products', label: 'Products', shortLabel: 'Apps', icon: <Briefcase className="w-4 h-4" /> },
-    { id: 'marketing', label: 'Marketing', shortLabel: 'Growth', icon: <Megaphone className="w-4 h-4" /> },
-    { id: 'employees', label: 'Talent', shortLabel: 'Team', icon: <Users className="w-4 h-4" /> },
-    { id: 'finance', label: 'Finance', shortLabel: 'Money', icon: <LineChart className="w-4 h-4" /> },
-    { id: 'market', label: 'Competitors', shortLabel: 'Rivals', icon: <Globe2 className="w-4 h-4" /> },
-    { id: 'news', label: 'Tech Feed', shortLabel: 'Wire', icon: <Newspaper className="w-4 h-4" /> },
+  const leftItems: { id: ActiveNavTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'research', label: 'Research', icon: <GraduationCap className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
+    { id: 'employees', label: 'Talent', icon: <Users className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
+    { id: 'headquarters', label: 'Office', icon: <Building2 className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
+    { id: 'infrastructure', label: 'Hardware', icon: <Server className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
+    { id: 'products', label: 'Products', icon: <Briefcase className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
+    { id: 'marketing', label: 'Marketing', icon: <Megaphone className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
   ];
 
-  return (
-    <nav className="absolute bottom-0 left-0 right-0 z-30 bg-slate-950/95 border-t border-slate-800/90 shadow-2xl select-none pb-safe">
-      <div className="h-16 px-2 sm:px-3 flex items-center gap-1.5 sm:justify-center">
-        {/* Smartphone Quick Trigger Button (pinned on left) */}
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic('light');
-            soundManager.playClick();
-            onSelectTab(activeTab === 'smartphone' ? 'none' : 'smartphone');
-          }}
-          aria-label="Open smartphone"
-          className={`relative px-2.5 sm:px-3 py-1.5 rounded-xl border flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 font-semibold transition-all cursor-pointer shrink-0 min-w-[52px] min-h-[46px] sm:min-h-0 ${
-            activeTab === 'smartphone'
-              ? 'bg-emerald-600 text-white border-emerald-400 shadow-lg shadow-emerald-500/20'
-              : 'bg-emerald-950/80 text-emerald-300 border-emerald-600/50 hover:bg-emerald-900/80'
-          }`}
-        >
-          <Smartphone className="w-4 h-4 text-emerald-300" />
-          <span className="text-[10px] sm:text-xs leading-none">Phone</span>
-          {unreadChatCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-slate-950" />
-          )}
-        </button>
+  const rightItems: { id: ActiveNavTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'finance', label: 'Finance', icon: <LineChart className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
+    { id: 'market', label: 'Competitors', icon: <Trophy className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
+    { id: 'news', label: 'Tech Feed', icon: <Newspaper className="w-[18px] h-[18px] sm:w-5 sm:h-5" /> },
+  ];
 
-        {/* Horizontally scrollable 10 management tabs with crisp micro-labels on mobile */}
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-1 flex-1 sm:flex-initial">
-          {navItems.map((item) => {
+  const iconBtnCls = (isActive: boolean) =>
+    `relative group w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+      isActive
+        ? 'bg-white/15 text-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.25)]'
+        : 'text-white/75 hover:text-white hover:bg-white/10'
+    }`;
+
+  return (
+    <nav className="absolute bottom-2 sm:bottom-3.5 left-0 right-0 z-30 pointer-events-none select-none pb-safe px-2">
+      <div className="max-w-5xl mx-auto flex items-center justify-center">
+        <div className="pointer-events-auto flex items-center gap-0.5 sm:gap-2 px-2.5 sm:px-4 py-1 rounded-full bg-[#041421]/45 backdrop-blur-md border border-white/10 shadow-[0_10px_32px_rgba(0,0,0,0.42)] overflow-x-auto no-scrollbar max-w-full">
+          {/* Left Wing Minimalist Icons */}
+          {leftItems.map((item) => {
             const isActive = activeTab === item.id;
             return (
               <button
@@ -92,19 +87,119 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   soundManager.playClick();
                   onSelectTab(isActive ? 'none' : item.id);
                 }}
+                title={item.label}
                 aria-label={item.label}
-                className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 font-medium transition-all cursor-pointer whitespace-nowrap shrink-0 min-w-[50px] min-h-[46px] sm:min-h-0 ${
-                  isActive
-                    ? 'bg-slate-800 text-white border border-slate-600 shadow-md ring-1 ring-slate-400/30'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/80 border border-transparent'
-                }`}
+                className={iconBtnCls(isActive)}
               >
-                <span className={isActive ? 'text-cyan-400' : 'text-slate-400'}>{item.icon}</span>
-                <span className="text-[9px] sm:text-xs leading-none sm:hidden">{item.shortLabel}</span>
-                <span className="hidden sm:inline text-xs">{item.label}</span>
+                {item.icon}
+                {isActive && (
+                  <span className="absolute bottom-1 w-1 h-1 rounded-full bg-cyan-300" />
+                )}
               </button>
             );
           })}
+
+          {/* Center Hero Action Button (+ Model Lab) */}
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('medium');
+              soundManager.playClick();
+              onSelectTab(activeTab === 'models' ? 'none' : 'models');
+            }}
+            title="Model Lab — Train AI Model"
+            aria-label="Model Lab"
+            className={`mx-1.5 sm:mx-3 w-11 h-11 sm:w-12 sm:h-12 -my-1.5 rounded-full flex items-center justify-center text-white transition-transform cursor-pointer shrink-0 ${
+              activeTab === 'models'
+                ? 'bg-gradient-to-b from-amber-300 to-orange-500 scale-105 ring-4 ring-orange-400/35 shadow-[0_0_26px_rgba(249,115,22,0.7)]'
+                : 'bg-gradient-to-b from-amber-400 to-orange-500 hover:scale-105 active:scale-95 ring-4 ring-orange-500/20 shadow-[0_0_22px_rgba(249,115,22,0.5),0_6px_14px_rgba(0,0,0,0.45)]'
+            }`}
+          >
+            <Plus className="w-6 h-6 stroke-[2.5]" />
+          </button>
+
+          {/* Right Wing Minimalist Icons */}
+          {rightItems.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  soundManager.playClick();
+                  onSelectTab(isActive ? 'none' : item.id);
+                }}
+                title={item.label}
+                aria-label={item.label}
+                className={iconBtnCls(isActive)}
+              >
+                {item.icon}
+                {isActive && (
+                  <span className="absolute bottom-1 w-1 h-1 rounded-full bg-cyan-300" />
+                )}
+              </button>
+            );
+          })}
+
+          {/* Smartphone Messenger */}
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              soundManager.playClick();
+              onSelectTab(activeTab === 'smartphone' ? 'none' : 'smartphone');
+            }}
+            title="Smartphone"
+            aria-label="Open smartphone"
+            className={iconBtnCls(activeTab === 'smartphone')}
+          >
+            <Smartphone className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
+            {unreadChatCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#041421]" />
+            )}
+          </button>
+
+          {/* Crab Hub */}
+          {onOpenCrabMissions && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('medium');
+                soundManager.playClick();
+                onOpenCrabMissions();
+              }}
+              title="Crab Hub — Field Ops, Autopilot, Crab HQ & CrabCam"
+              aria-label="Crab Hub"
+              className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center hover:bg-white/10 transition-all cursor-pointer shrink-0"
+            >
+              <img
+                src="/assets/aistudio/images_e995c459.jpeg"
+                alt="Crab Hub"
+                className="w-5 h-5 rounded-full object-cover ring-1 ring-white/25"
+              />
+              {crabBadgeCount > 0 && (
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#041421]" />
+              )}
+            </button>
+          )}
+
+          {/* Agent Sandbox Escape (when unlocked) */}
+          {showSandboxShortcut && onOpenSandbox && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('medium');
+                soundManager.playClick();
+                onOpenSandbox();
+              }}
+              title="Agent Sandbox Escape"
+              aria-label="Agent Sandbox"
+              className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-amber-300 hover:text-amber-200 hover:bg-amber-500/15 transition-all cursor-pointer shrink-0"
+            >
+              <Terminal className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
+            </button>
+          )}
         </div>
       </div>
     </nav>

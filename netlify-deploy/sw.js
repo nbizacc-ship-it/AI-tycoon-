@@ -90,13 +90,13 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "f02e71d22d08c3e6b79e0ef1e97f4ccb"
   }, {
     "url": "index.html",
-    "revision": "fc164544d7daf06be2ae074a1b491bea"
-  }, {
-    "url": "icon.svg",
-    "revision": "385d49170f63b7f75f0ab9212828c91e"
+    "revision": "31ca3a372f46215fd6eca81ad6c2b927"
   }, {
     "url": "apple-touch-icon.png",
     "revision": "d1b837977946c8dbc1391f49df78a88d"
+  }, {
+    "url": "assets/vc_boardroom_scene_1798363720647-CbcAHl31.jpg",
+    "revision": null
   }, {
     "url": "assets/title_hero_art_1794389356542-6yhmep_H.jpg",
     "revision": null
@@ -110,7 +110,13 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "assets/sandbox_bliss_wallpaper_1798310954830-B79tsGUr.jpg",
     "revision": null
   }, {
+    "url": "assets/rival_showdown_stage_1798363719545-CND-3d-z.jpg",
+    "revision": null
+  }, {
     "url": "assets/reviewer_avatars_grid_1794838947741-BZ7kIEjB.jpg",
+    "revision": null
+  }, {
+    "url": "assets/research_lab_scene_1798358824893-Bgbk-B3V.jpg",
     "revision": null
   }, {
     "url": "assets/research_lab_iso_1794389313093-_0CIr2IJ.jpg",
@@ -131,10 +137,22 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "assets/office_tier1_garage_1794483452356-DX0zEVil.jpg",
     "revision": null
   }, {
-    "url": "assets/index-DaMnxiXP.js",
+    "url": "assets/office_chaos_vignette_1798363729586-D83EDEKf.jpg",
     "revision": null
   }, {
-    "url": "assets/index-CWEmgNzV.css",
+    "url": "assets/keynote_stage_scene_1798358824854-Cbv0aouF.jpg",
+    "revision": null
+  }, {
+    "url": "assets/industry_events_scene_1798358826119-CGen_aO0.jpg",
+    "revision": null
+  }, {
+    "url": "assets/index-uw9LXUfy.js",
+    "revision": null
+  }, {
+    "url": "assets/index-BbuC9174.css",
+    "revision": null
+  }, {
+    "url": "assets/hackathon_hall_scene_1798363721273-xA0LrKM3.jpg",
     "revision": null
   }, {
     "url": "assets/gpu_v100_pcie_1794483416596-B9tIZaH8.jpg",
@@ -176,6 +194,18 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "assets/datacenter_iso_1794389326218-DZAmkfw5.jpg",
     "revision": null
   }, {
+    "url": "assets/customer_pilot_studio_1798363722572-DYe_esVu.jpg",
+    "revision": null
+  }, {
+    "url": "assets/crab_field_ops_scene_1798358824829-CwYPkTJL.jpg",
+    "revision": null
+  }, {
+    "url": "assets/blackout_datacenter_scene_1798358824178-9t_yLBdd.jpg",
+    "revision": null
+  }, {
+    "url": "assets/awards_gala_stage_1798363719893-DHu5wfyG.jpg",
+    "revision": null
+  }, {
     "url": "assets/avatar_marc_vc_1794483503941--ThS5FQl.jpg",
     "revision": null
   }, {
@@ -188,11 +218,11 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "assets/avatar_alex_researcher_1794483504809-oiZZ9zWr.jpg",
     "revision": null
   }, {
+    "url": "assets/arena_gauntlet_stage_1798358824319-wlYrHWi9.jpg",
+    "revision": null
+  }, {
     "url": "apple-touch-icon.png",
     "revision": "d1b837977946c8dbc1391f49df78a88d"
-  }, {
-    "url": "icon.svg",
-    "revision": "385d49170f63b7f75f0ab9212828c91e"
   }, {
     "url": "pwa-192x192.png",
     "revision": "f02e71d22d08c3e6b79e0ef1e97f4ccb"
@@ -204,7 +234,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "8257f2bd945c665a341d70d059e4235b"
   }, {
     "url": "manifest.webmanifest",
-    "revision": "d2e14d596f62a97e5050cc4a38ec74c7"
+    "revision": "7bae1cc6aa5cc43b4ac26dbdd06f2824"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/index.html")));

@@ -22,14 +22,24 @@ git push origin v1.0.0
 
 Your release APKs will appear under **Releases** with direct download links.
 
+### Optional: Signed Release APK via GitHub Secrets
+
+By default, **`ai-tycoon-debug.apk`** is debug-signed and installs directly on Android phones with zero extra setup. If you also want a Play Store / signed release APK (`ai-tycoon-release.apk`), add these four repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `ANDROID_KEYSTORE_BASE64` — Base64-encoded contents of your `.jks`/`.keystore` file
+- `ANDROID_KEYSTORE_PASSWORD` — Keystore password
+- `ANDROID_KEY_ALIAS` — Signing key alias
+- `ANDROID_KEY_PASSWORD` — Signing key password
+
 ## Option 2: Build Locally with Android Studio
 
-Requirements: Node.js 24+, Java 21 (Temurin), and Android Studio (with Android SDK installed).
+Requirements: Node.js 24+, Java 21 (Temurin), and Android Studio (with Android SDK 37 installed).
 
 ```bash
-npm install
+npm install --legacy-peer-deps
+npm run build
 npm run cap:add     # Run once to generate the android/ folder
-npm run cap:sync    # Builds web assets and syncs into android/
+npm run cap:sync    # Builds web assets, cleans unused files, syncs & patches android/
 npm run cap:open    # Opens android/ in Android Studio
 ```
 

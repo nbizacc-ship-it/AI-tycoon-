@@ -138,9 +138,12 @@ test('calculateProductEconomics produces positive demand and revenue', () => {
     isOpenWeights: false,
   };
 
-  const eco = calculateProductEconomics(mockProduct, mockModel, 50);
+  const ecoZero = calculateProductEconomics(mockProduct, mockModel, 50);
+  assert.ok(ecoZero.subscribers > 0, 'Demand target should be greater than zero');
+  assert.equal(ecoZero.monthlyRevenue, 0, 'Unlaunched product with 0 active subscribers starts at $0 revenue (AT-12)');
+  const eco = calculateProductEconomics({ ...mockProduct, activeSubscribers: 120 }, mockModel, 50);
   assert.ok(eco.subscribers > 0, 'Subscribers should be greater than zero');
-  assert.ok(eco.monthlyRevenue > 0, 'Revenue should be positive');
+  assert.ok(eco.monthlyRevenue > 0, 'Revenue should be positive for active subscribers');
   assert.ok(eco.monthlyServerCost >= 0);
 });
 
@@ -488,12 +491,12 @@ test('sanitizePrice, calculateUpdatedBrandAwareness, enterprise zero-guard, valu
   assert.equal(sanitizePrice(9999, 1, 500, 20), 500);
   assert.equal(sanitizePrice(49, 1, 500, 20), 49);
 
-  // calculateUpdatedBrandAwareness preserves organic awareness
+  // AT-17: calculateUpdatedBrandAwareness does NOT mint free awareness from slider changes
   const reduced = calculateUpdatedBrandAwareness(60, 5000, 0);
-  assert.ok(reduced >= 55 && reduced <= 60, `Expected gentle drop from 60, got ${reduced}`);
+  assert.equal(reduced, 60);
   const boosted = calculateUpdatedBrandAwareness(20, 0, 10000);
-  assert.ok(boosted > 20);
-  assert.equal(calculateUpdatedBrandAwareness(99, 0, 50000), 100);
+  assert.equal(boosted, 20);
+  assert.equal(calculateUpdatedBrandAwareness(99, 0, 50000), 99);
 
   // calculateProductEconomics respects explicit enterpriseContracts: 0
   const zeroEntProduct: AIProduct = {
@@ -767,5 +770,131 @@ test('all 10 employee roles, bulk GPU volume discounts, post-training modifiers,
   assert.ok(slowRun.elapsedSimSeconds > fastRun.elapsedSimSeconds, 'Slow tok/s model must take longer to escape');
 });
 
+test('obsidian immersion helpers: thermals, traffic pulse, arena duel, VC sheets, AI Oscars, crises, and crab missions', async () => {
+  const {
+    calculateClusterThermals,
+    calculateTrafficPulseRegions,
+    evaluateArenaDuel,
+    generateVcTermSheets,
+    evaluateAnnualAiOscars,
+    generateStudioCrisis,
+    createCrabMission,
+  } = await import('./rules');
+  const { createInitialState } = await import('./engine');
 
+  const state = createInitialState('sandbox', {
+    sandboxConfig: {
+      startingYear: 2026,
+      startingCash: 5000000,
+      startingTier: 4,
+      difficulty: 'standard',
+    },
+  });
 
+  // 1. Cluster thermals: overclock heats up vs liquid cooling cools down
+  const hotAir = calculateClusterThermals(state.hardwareInventory, [], true, 'air', 'overclock');
+  const coolLiq = calculateClusterThermals(state.hardwareInventory, [], true, 'liquid', 'overclock');
+  assert.ok(hotAir.tempC > coolLiq.tempC, 'Liquid cooling must run cooler than air');
+  assert.ok(coolLiq.speedMultiplier >= 1.3, 'Liquid overclock must preserve speed boost');
+  assert.ok(hotAir.powerMultiplier > 1.2);
+
+  // 2. Traffic pulse map computes 6 hubs
+  const emptyHubs = calculateTrafficPulseRegions(state);
+  assert.equal(emptyHubs.length, 6);
+  assert.equal(emptyHubs.reduce((s, h) => s + h.activeUsers, 0), 0);
+
+  const sampleModel: TrainedModel = {
+    id: 'm_obsidian',
+    name: 'Obsidian-70B',
+    version: '1.0',
+    architecture: 'moe',
+    parametersBillion: 70,
+    activeParametersBillion: 12,
+    contextLengthTokens: 131072,
+    trainedTokensBillion: 2000,
+    layers: 64,
+    hiddenDim: 6144,
+    heads: 48,
+    kvHeads: 8,
+    precision: 'FP8',
+    datasetBlend: { webPct: 40, codePct: 25, mathPct: 20, arxivPct: 10, syntheticPct: 5 },
+    trainingHyperparams: {
+      optimizer: 'AdamW',
+      learningRate: 0.0003,
+      warmupSteps: 2000,
+      weightDecay: 0.1,
+      gradClipNorm: 1.0,
+      globalBatchTokens: 2000000,
+      tensorParallelism: 8,
+      pipelineParallelism: 2,
+      precision: 'FP8',
+      activation: 'SwiGLU',
+    },
+    benchmarks: {
+      mmlu: 88,
+      coding: 90,
+      reasoning: 89,
+      writing: 85,
+      safety: 86,
+      gpqaDiamond: 72,
+      arenaElo: 1340,
+      latencyTokensSec: 120,
+      overallScore: 88,
+    },
+    trainingCost: 100000,
+    createdDate: { year: 2026, month: 3, day: 1 },
+    isProprietary: true,
+    isOpenWeights: true,
+    openSourceDownloads: 15000,
+    hasAgentHarness: true,
+  };
+  state.trainedModels.push(sampleModel);
+  state.products.push({
+    id: 'p_obsidian',
+    name: 'Obsidian Chat',
+    category: 'chatbot',
+    modelId: sampleModel.id,
+    releaseDate: { year: 2026, month: 3, day: 1 },
+    monthlySubscriptionPrice: 20,
+    apiPricePerMillionTokens: 2.5,
+    activeSubscribers: 4000,
+    monthlyApiTokensMillion: 40,
+    enabledFeatures: [],
+    monthlyRevenue: 80100,
+    monthlyServerCost: 4000,
+    userRating: 4.8,
+    reputationImpact: 8,
+  });
+
+  const liveHubs = calculateTrafficPulseRegions(state);
+  assert.ok(liveHubs.reduce((s, h) => s + h.activeUsers, 0) > 0);
+  assert.ok(liveHubs.reduce((s, h) => s + h.tokensPerSec, 0) > 0);
+
+  // 3. Arena 5-round duel
+  const rival = state.competitors[0];
+  const duel = evaluateArenaDuel(sampleModel, rival, state.currentDate);
+  assert.equal(duel.rounds.length, 5);
+  assert.equal(duel.playerWins + duel.rivalWins + duel.rounds.filter((r) => r.winner === 'tie').length, 5);
+
+  // 4. VC term sheets return 3 competing offers
+  const sheets = generateVcTermSheets(state, 'series_a');
+  assert.equal(sheets.length, 3);
+  assert.ok(sheets[1].cashAmount > sheets[0].cashAmount);
+  assert.ok(sheets[1].equityPct > sheets[0].equityPct);
+
+  // 5. Annual AI Oscars returns 4 categories
+  const ceremony = evaluateAnnualAiOscars(state, 2026);
+  assert.equal(ceremony.categories.length, 4);
+  assert.equal(ceremony.year, 2026);
+
+  // 6. Studio crisis produces 2 choices
+  const crisis = generateStudioCrisis(state, 'thermal_spike');
+  assert.equal(crisis.choices.length, 2);
+  assert.equal(crisis.kind, 'thermal_spike');
+
+  // 7. Crab mission creation charges dispatch cost and scales reward with benchmark score (AT-07)
+  const mission = createCrabMission('bug_bounty', sampleModel, state.currentDate);
+  assert.equal(mission.status, 'running');
+  assert.ok((mission.dispatchCost ?? 0) > 0);
+  assert.ok(mission.cashReward >= 18500);
+});

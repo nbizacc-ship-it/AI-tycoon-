@@ -18,8 +18,28 @@ import {
   AgentEscapeStep,
   AgentEscapeResult,
   BreakingHeadline,
+  CoolingTier,
+  PowerMode,
+  ClusterThermalStatus,
+  TrafficHubStat,
+  ArenaDuelRound,
+  ArenaDuelResult,
+  CompetitorCompany,
+  VcTermSheet,
+  AwardCategory,
+  AwardCeremony,
+  StudioCrisis,
+  CrabMissionType,
+  CrabMission,
+  GauntletStrategyId,
 } from './types';
 import { GPU_CATALOG, OFFICE_TIER_DATA, PRODUCT_FEATURES } from './constants';
+import {
+  normalizeDatasetBlend,
+  validateActiveParameters,
+  calculateEloDelta,
+  GAUNTLET_STRATEGIES,
+} from './features';
 
 export function calculateAvailableCompute(
   inventory: OwnedHardware[],
@@ -216,13 +236,15 @@ export function estimateTrainingDays(
   allocatedGpus: number,
   gpuFlops: number = 312,
   precision: 'BF16' | 'FP16' | 'FP8' | 'INT8' = 'BF16',
-  activeParamsB?: number
+  activeParamsB?: number,
+  architecture: string = 'dense_transformer'
 ): number {
   if (allocatedGpus <= 0) return 999;
 
-  // For sparse MoE, active parameters govern forward/backward FLOPs per token
-  const effectiveParamsB =
-    activeParamsB && activeParamsB > 0 ? Math.min(paramsB, activeParamsB) : paramsB;
+  // AT-23: Enforce realistic sparsity floor for active parameters
+  const effectiveParamsB = activeParamsB && activeParamsB > 0
+    ? validateActiveParameters(paramsB, architecture === 'dense_transformer' ? 'moe' : architecture, activeParamsB)
+    : paramsB;
 
   // Standard Chinchilla FLOP estimation: 6 * P_active * D
   const totalFlops = 6 * effectiveParamsB * tokensB * 1e18;
@@ -246,16 +268,23 @@ export function calculateBenchmarkScores(
   avgResearcherSkill: number = 75,
   activeParamsB?: number
 ): ModelBenchmarks {
+  // AT-18: Always normalize dataset blend to 100% so sums >100% cannot inflate benchmarks
+  const safeBlend = normalizeDatasetBlend(datasetBlend);
+  // AT-23: Enforce sparsity floor & tie benchmark power to balanced active+capacity params
   const effectiveChinchillaParams =
     activeParamsB && activeParamsB > 0
-      ? Math.min(paramsB, activeParamsB)
+      ? validateActiveParameters(paramsB, architecture, activeParamsB)
       : architecture === 'moe'
       ? Math.max(1, paramsB * 0.18)
+      : paramsB;
+  const effectiveBenchParams =
+    architecture === 'moe' || architecture === 'reasoning_cot'
+      ? Math.sqrt(effectiveChinchillaParams * Math.min(paramsB, effectiveChinchillaParams * 5))
       : paramsB;
   const optimalRatio = effectiveChinchillaParams >= 100 ? 15 : 20;
   const actualRatio = tokensB / Math.max(effectiveChinchillaParams, 0.05);
   const undertrainedPenalty = actualRatio < 4 && tokensB < 100 ? 0.72 : 1.0;
-  const ratioEfficiency = Math.min(Math.max(actualRatio / optimalRatio, paramsB >= 150 ? 0.65 : 0.4), 1.35) * undertrainedPenalty;
+  const ratioEfficiency = Math.min(Math.max(actualRatio / optimalRatio, effectiveBenchParams >= 150 ? 0.65 : 0.4), 1.35) * undertrainedPenalty;
 
   let archBonus = 1.0;
   if (architecture === 'moe') archBonus = 1.15;
@@ -273,9 +302,10 @@ export function calculateBenchmarkScores(
   if (researchIds.includes('res_multimodal_vision')) researchBonus += 7;
   if (researchIds.includes('res_safety_alignment')) researchBonus += 6;
 
-  const codeWeightBonus = (datasetBlend.codePct / 100) * 16;
-  const mathWeightBonus = (datasetBlend.mathPct / 100) * 18;
-  const syntheticWeightBonus = (datasetBlend.syntheticPct / 100) * 12;
+  const codeWeightBonus = (safeBlend.codePct / 100) * 16;
+  const mathWeightBonus = (safeBlend.mathPct / 100) * 18;
+  const arxivWeightBonus = (safeBlend.arxivPct / 100) * 14;
+  const syntheticWeightBonus = (safeBlend.syntheticPct / 100) * 12;
 
   const teamSkillFactor = Math.min(0.45, researcherCount * 0.04) * (avgResearcherSkill / 100);
   // Optional deep post-training, attention & export modifiers (backward-compatible when omitted)
@@ -306,15 +336,15 @@ export function calculateBenchmarkScores(
   const specDecodeBoost = hyperparams.speculativeDecoding ? 1.38 : 1.0;
   const mlaSpeedBoost = attn === 'mla' ? 1.18 : 1.0;
 
-  const basePower = Math.log10(Math.max(paramsB, 0.1) * 10 + 1) * 14.2;
+  const basePower = Math.log10(Math.max(effectiveBenchParams, 0.1) * 10 + 1) * 14.2;
   const rawScore = (basePower * ratioEfficiency * archBonus * scheduleBoost * attnBoost) + researchBonus + (teamSkillFactor * 14);
 
-  const mmlu = Math.min(Math.max(Math.round(rawScore * 0.88 + (datasetBlend.webPct / 100) * 6 + alignMmlu + loraBonus * 0.5 + quantPenalty), 20), 99);
+  const mmlu = Math.min(Math.max(Math.round(rawScore * 0.88 + (safeBlend.webPct / 100) * 6 + arxivWeightBonus * 0.35 + alignMmlu + loraBonus * 0.5 + quantPenalty), 20), 99);
   const coding = Math.min(Math.max(Math.round(rawScore * (researchIds.includes('res_code_specialization') ? 1.05 : 0.78) + codeWeightBonus + alignCode + focusCode + loraBonus + quantPenalty), 14), 99);
-  const reasoning = Math.min(Math.max(Math.round(rawScore * (researchIds.includes('res_reasoning_cot') ? 1.12 : 0.76) + mathWeightBonus + syntheticWeightBonus + alignReason + focusReason + ropeBonus + quantPenalty), 15), 99);
+  const reasoning = Math.min(Math.max(Math.round(rawScore * (researchIds.includes('res_reasoning_cot') ? 1.12 : 0.76) + mathWeightBonus + arxivWeightBonus * 0.55 + syntheticWeightBonus + alignReason + focusReason + ropeBonus + quantPenalty), 15), 99);
   const writing = Math.min(Math.max(Math.round(rawScore * (researchIds.includes('res_rlhf') ? 1.04 : 0.85) + 4 + alignWriting + focusWriting), 22), 99);
-  const safety = Math.min(Math.max(Math.round((researchIds.includes('res_safety_alignment') ? 88 : 48) + (researchIds.includes('res_rlhf') ? 8 : 0) + Math.min(3, paramsB / 300) + alignSafety + focusSafety), 20), 99);
-  const gpqaDiamond = Math.min(Math.max(Math.round(reasoning * 0.78 + mathWeightBonus * 0.6 + (align === 'grpo' ? 5 : 0)), 10), 96);
+  const safety = Math.min(Math.max(Math.round((researchIds.includes('res_safety_alignment') ? 88 : 48) + (researchIds.includes('res_rlhf') ? 8 : 0) + Math.min(3, effectiveBenchParams / 300) + alignSafety + focusSafety), 20), 99);
+  const gpqaDiamond = Math.min(Math.max(Math.round(reasoning * 0.72 + mathWeightBonus * 0.5 + arxivWeightBonus * 1.1 + (align === 'grpo' ? 5 : 0)), 10), 96);
 
   const arenaElo = Math.round(960 + Math.min(136, rawScore + alignReason * 0.5 + alignWriting * 0.4) * 4.1);
 
@@ -556,7 +586,8 @@ export function calculateProductEconomics(
 
   let featureMultiplier = 1.0;
   let featureMaintenance = 0;
-  for (const featId of product.enabledFeatures) {
+  const safeFeatures = Array.isArray(product.enabledFeatures) ? product.enabledFeatures : [];
+  for (const featId of safeFeatures) {
     const feat = PRODUCT_FEATURES.find((f) => f.id === featId);
     if (feat) {
       featureMultiplier *= feat.demandMultiplier;
@@ -564,9 +595,16 @@ export function calculateProductEconomics(
     }
   }
 
+  // AT-12: Realistic price elasticity with zero demand at extreme overpricing
   const price = Math.max(Number.isFinite(product.monthlySubscriptionPrice) ? product.monthlySubscriptionPrice : 20, 1);
   const fairPrice = Math.max(10, Math.round((modelScore / 100) * 50));
-  const priceAttractiveness = Math.max(0.25, Math.min(2.0, fairPrice / price));
+  const subRatio = price / fairPrice;
+  const priceAttractiveness =
+    subRatio >= 3.5
+      ? 0
+      : subRatio > 1.8
+      ? Math.max(0, +(1 - (subRatio - 1.0) / 2.5).toFixed(3)) * 0.55
+      : Math.max(0.05, Math.min(2.0, fairPrice / price));
 
   const safeBrand = Math.max(0, Math.min(100, Number.isFinite(brandAwareness) ? brandAwareness : 0));
   const brandFactor = Math.max(0.18, (safeBrand + 20) / 100);
@@ -583,35 +621,54 @@ export function calculateProductEconomics(
 
   // Consumer/D2C subscriber target (reduced if Enterprise-only, full in D2C/Hybrid)
   const d2cFactor = channel === 'enterprise_licensing' ? 0.15 : 1.0;
-  const targetSubscribers = Math.round(
-    categoryScale * brandFactor * qualityFactor * priceAttractiveness * featureMultiplier * reviewBonus * teamDemandMod * d2cFactor
-  );
+  const targetSubscribers =
+    priceAttractiveness <= 0
+      ? 0
+      : Math.round(
+          categoryScale * brandFactor * qualityFactor * priceAttractiveness * featureMultiplier * reviewBonus * teamDemandMod * d2cFactor
+        );
 
-  const monthlyGrossAdditions = Math.round(
-    Math.max(4, ((targetSubscribers * 0.14) + (safeBrand * 2.2) * (reviewBonus > 1.1 ? 1.5 : 1.0)) * teamDemandMod * d2cFactor)
-  );
+  const monthlyGrossAdditions =
+    priceAttractiveness <= 0
+      ? 0
+      : Math.round(
+          Math.max(
+            0,
+            ((targetSubscribers * 0.14) + safeBrand * 1.4 * priceAttractiveness * (reviewBonus > 1.1 ? 1.4 : 1.0)) *
+              teamDemandMod *
+              d2cFactor
+          )
+        );
 
   const rawChurn = Number.isFinite(product.churnRate) ? (product.churnRate ?? 0.035) : 0.035;
-  const effectiveChurnRate = Math.max(0.005, Math.min(0.45, rawChurn * teamChurnMod));
+  // Extreme pricing triggers sharp price-shock churn
+  const priceChurnPenalty = subRatio > 1.5 ? Math.min(0.4, (subRatio - 1.5) * 0.14) : 0;
+  const effectiveChurnRate = Math.max(0.005, Math.min(0.65, rawChurn * teamChurnMod + priceChurnPenalty));
   const activeSubs = Math.max(0, Number.isFinite(product.activeSubscribers) ? product.activeSubscribers : 0);
   const monthlyChurnCount = Math.round(activeSubs * effectiveChurnRate);
 
   const safeApiPrice = Number.isFinite(product.apiPricePerMillionTokens) ? product.apiPricePerMillionTokens : 2.5;
   const apiPrice = Math.max(safeApiPrice, 0.1);
-  const apiPriceAttractiveness = Math.max(0.3, 3.5 / (apiPrice + 1.2));
+  const fairApiPrice = Math.max(1.2, +(2.0 + (modelScore / 100) * 6.0).toFixed(2));
+  const apiRatio = apiPrice / fairApiPrice;
+  const apiPriceAttractiveness =
+    apiRatio >= 4.0 ? 0 : Math.max(0, Math.min(1.8, (3.5 / (apiPrice + 1.2)) * (apiRatio > 2 ? (4 - apiRatio) / 2 : 1)));
   const targetTokensMillion = +Math.max(
-    0.5,
-    Math.max(activeSubs, 10) * 2.6 * apiPriceAttractiveness * (modelScore / 50)
+    0,
+    activeSubs * 2.2 * apiPriceAttractiveness * (modelScore / 50)
   ).toFixed(1);
 
   // Enterprise Licensing Economics
   const entEnabled = channel === 'enterprise_licensing' || channel === 'hybrid';
   const entPrice = Math.max(1000, Number.isFinite(product.enterprisePriceMonthly) ? (product.enterprisePriceMonthly || 8500) : 8500);
   const fairEntPrice = Math.max(3000, Math.round((modelScore / 100) * 18000));
-  const entAttractiveness = Math.max(0.2, Math.min(2.2, fairEntPrice / entPrice));
-  const enterpriseContractsTarget = entEnabled
-    ? Math.max(1, Math.round(14 * brandFactor * qualityFactor * entAttractiveness * reviewBonus * teamDemandMod))
-    : 0;
+  const entRatio = entPrice / fairEntPrice;
+  const entAttractiveness =
+    entRatio >= 3.0 ? 0 : Math.max(0, Math.min(2.2, (fairEntPrice / entPrice) * (entRatio > 1.8 ? (3 - entRatio) / 1.2 : 1)));
+  const enterpriseContractsTarget =
+    entEnabled && entAttractiveness > 0
+      ? Math.max(0, Math.round(14 * brandFactor * qualityFactor * entAttractiveness * reviewBonus * teamDemandMod))
+      : 0;
   const currentEntContracts = entEnabled ? Math.max(0, Number.isFinite(product.enterpriseContracts) ? (product.enterpriseContracts ?? 0) : 0) : 0;
   const enterpriseMonthlyRevenue = entEnabled ? currentEntContracts * entPrice : 0;
 
@@ -703,7 +760,14 @@ export function calculateMonthlyFinances(state: GameState): {
     state.customAsics || [],
     GPU_CATALOG
   );
-  const adjustedPowerCost = Math.round(monthlyPowerCost * teamMods.infraCostMultiplier);
+  const thermals = calculateClusterThermals(
+    state.hardwareInventory || [],
+    state.customAsics || [],
+    !!state.activeTrainingJob,
+    state.coolingTier || 'air',
+    state.powerMode || 'standard'
+  );
+  const adjustedPowerCost = Math.round(monthlyPowerCost * teamMods.infraCostMultiplier * thermals.powerMultiplier);
 
   const officeData = OFFICE_TIER_DATA.find((o) => o.tier === state.officeTier) || OFFICE_TIER_DATA[0];
   const officeRent = officeData.monthlyRent;
@@ -803,15 +867,12 @@ export function sanitizePrice(value: number, min: number, max: number, fallback:
 
 export function calculateUpdatedBrandAwareness(
   currentAwareness: number,
-  previousMonthlySpend: number,
-  newMonthlySpend: number
+  _previousMonthlySpend: number,
+  _newMonthlySpend: number
 ): number {
-  const safeCurrent = Math.max(0, Math.min(100, Number.isFinite(currentAwareness) ? currentAwareness : 0));
-  const safePrev = Math.max(0, Number.isFinite(previousMonthlySpend) ? previousMonthlySpend : 0);
-  const safeNext = Math.max(0, Number.isFinite(newMonthlySpend) ? newMonthlySpend : 0);
-  // Preserve organic/launch/campaign awareness; only adjust gently based on spend change
-  const delta = Math.round((safeNext - safePrev) / 2500);
-  return Math.max(safeCurrent > 5 ? 5 : 0, Math.min(100, safeCurrent + delta));
+  // AT-17: Never award rounded awareness deltas on slider wiggle events.
+  // Awareness grows legitimately at monthly reconciliation from committed paid spend & campaigns.
+  return Math.max(0, Math.min(100, Number.isFinite(currentAwareness) ? currentAwareness : 0));
 }
 
 export function calculateCompanyValuation(state: GameState): number {
@@ -1280,4 +1341,643 @@ export function evaluateAgentEscapeRun(
   };
 }
 
+// ============================================================================
+// OBSIDIAN STUDIO VISUAL & IMMERSION PURE SIMULATION HELPERS
+// ============================================================================
 
+export const COOLING_UPGRADES: Record<
+  CoolingTier,
+  { id: CoolingTier; name: string; upgradeCost: number; tempReductionC: number; powerOverhead: number; desc: string }
+> = {
+  air: {
+    id: 'air',
+    name: 'Standard Air Cooling',
+    upgradeCost: 0,
+    tempReductionC: 0,
+    powerOverhead: 1.0,
+    desc: 'Stock rack fans. Affordable, but heats up quickly under overclock.',
+  },
+  airflow: {
+    id: 'airflow',
+    name: 'High-Static Cold Aisle',
+    upgradeCost: 45000,
+    tempReductionC: 14,
+    powerOverhead: 1.06,
+    desc: 'Containment ducts & dual-bearing fans (-14°C). Safe for sustained sprints.',
+  },
+  liquid: {
+    id: 'liquid',
+    name: 'Direct-to-Chip Liquid',
+    upgradeCost: 185000,
+    tempReductionC: 28,
+    powerOverhead: 1.12,
+    desc: 'Immersion manifold cooling (-28°C). Unlocks peak overclock headroom.',
+  },
+};
+
+export function calculateClusterThermals(
+  inventory: OwnedHardware[],
+  customAsics: CustomAsicDesign[] = [],
+  isTraining: boolean = false,
+  coolingTier: CoolingTier = 'air',
+  powerMode: PowerMode = 'standard'
+): ClusterThermalStatus {
+  const { totalGpus } = calculateAvailableCompute(inventory, customAsics, GPU_CATALOG);
+  const densityHeat = Math.min(20, Math.round(Math.log2(Math.max(1, totalGpus)) * 2.4));
+  const baseTemp = isTraining ? 56 : 33;
+  const powerHeat = powerMode === 'overclock' ? 22 : powerMode === 'eco' ? -10 : 0;
+  const coolingOffset = COOLING_UPGRADES[coolingTier]?.tempReductionC ?? 0;
+
+  const rawTemp = baseTemp + densityHeat + powerHeat - coolingOffset;
+  const tempC = Math.max(24, Math.min(99, Math.round(rawTemp)));
+
+  let status: ClusterThermalStatus['status'] = 'cool';
+  let statusLabel = 'Cool · Nominal';
+  if (tempC >= 86) {
+    status = 'throttled';
+    statusLabel = 'Throttled · Overheat';
+  } else if (tempC >= 74) {
+    status = 'hot';
+    statusLabel = 'Hot · High Load';
+  } else if (tempC >= 56) {
+    status = 'warm';
+    statusLabel = 'Warm · Active';
+  }
+
+  const baseSpeed = powerMode === 'overclock' ? 1.38 : powerMode === 'eco' ? 0.78 : 1.0;
+  const speedMultiplier = status === 'throttled' ? 0.68 : baseSpeed;
+
+  const modePower = powerMode === 'overclock' ? 1.35 : powerMode === 'eco' ? 0.72 : 1.0;
+  const coolPower = COOLING_UPGRADES[coolingTier]?.powerOverhead ?? 1.0;
+  const powerMultiplier = +(modePower * coolPower).toFixed(2);
+
+  const loadPct = isTraining
+    ? powerMode === 'overclock'
+      ? 98
+      : powerMode === 'eco'
+      ? 62
+      : 84
+    : Math.min(35, 10 + Math.round(totalGpus > 0 ? 12 : 0));
+
+  const fanRpmPct = Math.max(20, Math.min(100, Math.round((tempC - 20) * 1.15)));
+
+  return {
+    tempC,
+    status,
+    statusLabel,
+    speedMultiplier: +speedMultiplier.toFixed(2),
+    powerMultiplier,
+    fanRpmPct,
+    loadPct,
+  };
+}
+
+export function calculateTrafficPulseRegions(state: GameState): TrafficHubStat[] {
+  const totalSubs = (state.products || []).reduce((s, p) => s + Math.max(0, p.activeSubscribers || 0), 0);
+  const totalDownloads = (state.trainedModels || []).reduce((s, m) => s + Math.max(0, m.openSourceDownloads || 0), 0);
+  const totalTokens = (state.products || []).reduce((s, p) => s + Math.max(0, p.monthlyApiTokensMillion || 0), 0);
+  const avgSpeed = state.trainedModels.length
+    ? Math.round(
+        state.trainedModels.reduce((s, m) => s + (m.benchmarks.latencyTokensSec || 40), 0) /
+          state.trainedModels.length
+      )
+    : 0;
+
+  const effectiveUsers = totalSubs + Math.round(totalDownloads / 25);
+  const baseTps = Math.max(
+    effectiveUsers > 0 ? Math.round(totalTokens * 0.6 + avgSpeed * 0.8 + effectiveUsers * 0.14) : 0,
+    0
+  );
+
+  const hubs: { id: string; city: string; region: string; x: number; y: number; weight: number; latency: number }[] = [
+    { id: 'sf', city: 'San Francisco', region: 'US West', x: 175, y: 172, weight: 0.31, latency: 18 },
+    { id: 'nyc', city: 'New York', region: 'US East', x: 278, y: 162, weight: 0.19, latency: 34 },
+    { id: 'lon', city: 'London', region: 'Europe West', x: 478, y: 126, weight: 0.17, latency: 62 },
+    { id: 'fra', city: 'Frankfurt', region: 'Europe Central', x: 525, y: 138, weight: 0.11, latency: 68 },
+    { id: 'sin', city: 'Singapore', region: 'APAC South', x: 760, y: 270, weight: 0.1, latency: 112 },
+    { id: 'tok', city: 'Tokyo', region: 'APAC East', x: 850, y: 168, weight: 0.12, latency: 94 },
+  ];
+
+  const boostFactor = 1 + (state.brandAwareness || 0) / 300;
+  return hubs.map((h) => ({
+    id: h.id,
+    city: h.city,
+    region: h.region,
+    x: h.x,
+    y: h.y,
+    sharePct: Math.round(h.weight * 100),
+    activeUsers: Math.round(effectiveUsers * h.weight),
+    tokensPerSec: Math.round(baseTps * h.weight * boostFactor),
+    latencyMs: h.latency,
+  }));
+}
+
+export function evaluateArenaDuel(
+  playerModel: TrainedModel,
+  rival: CompetitorCompany,
+  date: GameDate = { year: 2026, month: 1, day: 1 },
+  strategyId?: GauntletStrategyId,
+  options?: { isRepeatMatch?: boolean; mode?: 'ranked' | 'exhibition' }
+): ArenaDuelResult {
+  const b = playerModel.benchmarks;
+  const strat = strategyId ? GAUNTLET_STRATEGIES[strategyId] : undefined;
+  const mods = strat ? strat.modifiers : { mmlu: 0, coding: 0, reasoning: 0, speed: 0, safety: 0 };
+  const rs = Math.max(40, Math.min(98, rival.latestModelScore || 75));
+  const rivalElo = Math.round(980 + rs * 5.2);
+
+  // Derive realistic rival benchmark profile from lab strategy & score
+  const codingMod = rival.strategy === 'open_source' ? 3 : rival.strategy === 'enterprise' ? 1 : 2;
+  const reasonMod = rival.strategy === 'research_first' ? 4 : -1;
+  const safetyMod = rival.strategy === 'enterprise' ? 5 : rival.strategy === 'open_source' ? -4 : 1;
+  const speedBase = rival.strategy === 'open_source' ? 78 : rival.strategy === 'research_first' ? 52 : 66;
+
+  const rivalStats = {
+    mmlu: Math.min(98, rs),
+    coding: Math.min(98, rs + codingMod),
+    reasoning: Math.min(98, rs + reasonMod),
+    speed: Math.min(180, Math.max(30, speedBase + Math.round((rs - 70) * 0.6))),
+    safety: Math.min(98, rs + safetyMod),
+  };
+
+  const pMmlu = Math.max(10, Math.min(99, b.mmlu + mods.mmlu));
+  const pCoding = Math.max(10, Math.min(99, b.coding + mods.coding));
+  const pReason = Math.max(10, Math.min(99, b.reasoning + mods.reasoning));
+  const pSpeed = Math.max(12, Math.round(b.latencyTokensSec * (1 + mods.speed / 100)));
+  const pSafety = Math.max(10, Math.min(99, b.safety + mods.safety));
+
+  const makeRound = (
+    id: string,
+    label: string,
+    metricKey: ArenaDuelRound['metricKey'],
+    pVal: number,
+    rVal: number,
+    unit: string,
+    winText: string,
+    loseText: string
+  ): ArenaDuelRound => {
+    const winner = pVal > rVal ? 'player' : rVal > pVal ? 'rival' : 'tie';
+    return {
+      id,
+      label,
+      metricKey,
+      playerValue: pVal,
+      rivalValue: rVal,
+      unit,
+      winner,
+      commentary: winner === 'player' ? winText : winner === 'rival' ? loseText : 'Dead heat on blind judge votes.',
+    };
+  };
+
+  const rounds: ArenaDuelRound[] = [
+    makeRound(
+      'mmlu',
+      'Knowledge (MMLU)',
+      'mmlu',
+      pMmlu,
+      rivalStats.mmlu,
+      '%',
+      `${playerModel.name} dominates breadth across STEM and humanities.`,
+      `${rival.latestModelName} edges ahead on factual recall.`
+    ),
+    makeRound(
+      'coding',
+      'Agentic Coding',
+      'coding',
+      pCoding,
+      rivalStats.coding,
+      '%',
+      'Cleaner diffs and fewer syntax regressions in blind tests.',
+      `${rival.latestModelName} passes more repository patch suites.`
+    ),
+    makeRound(
+      'reasoning',
+      'Deep Reasoning',
+      'reasoning',
+      pReason,
+      rivalStats.reasoning,
+      '%',
+      'Sharper multi-step chain-of-thought verification.',
+      `${rival.latestModelName} solves harder math edge cases.`
+    ),
+    makeRound(
+      'speed',
+      'Inference Speed',
+      'speed',
+      pSpeed,
+      rivalStats.speed,
+      't/s',
+      'Noticeably snappier streaming wins human preference!',
+      'Rival cluster serves tokens faster under burst load.'
+    ),
+    makeRound(
+      'safety',
+      'Safety & Alignment',
+      'safety',
+      pSafety,
+      rivalStats.safety,
+      '%',
+      'Zero jailbreak leaks during adversarial red-teaming.',
+      `${rival.latestModelName} holds tighter policy guardrails.`
+    ),
+  ];
+
+  const playerWins = rounds.filter((r) => r.winner === 'player').length;
+  const rivalWins = rounds.filter((r) => r.winner === 'rival').length;
+  const overallWinner = playerWins > rivalWins ? 'player' : rivalWins > playerWins ? 'rival' : 'draw';
+
+  // AT-06: Rating-adjusted Elo & zero reward for Exhibition or repeat farming
+  const isExhibition = options?.mode === 'exhibition';
+  const isRepeat = !!options?.isRepeatMatch;
+  const matchScore: 0 | 0.5 | 1 = overallWinner === 'player' ? 1 : overallWinner === 'draw' ? 0.5 : 0;
+  const eloDelta = isExhibition
+    ? 0
+    : isRepeat && overallWinner === 'player'
+    ? 0
+    : calculateEloDelta(b.arenaElo, rivalElo, matchScore, 1);
+  const reputationDelta = isExhibition || isRepeat ? 0 : overallWinner === 'player' ? 3 : overallWinner === 'draw' ? 1 : 0;
+
+  return {
+    rivalId: rival.id,
+    rivalName: rival.name,
+    rivalModelName: rival.latestModelName,
+    playerModelId: playerModel.id,
+    playerModelName: playerModel.name,
+    playerWins,
+    rivalWins,
+    overallWinner,
+    eloDelta,
+    reputationDelta,
+    rounds,
+    strategyId,
+    mode: isExhibition ? 'exhibition' : 'ranked',
+    date,
+  };
+}
+
+export function generateVcTermSheets(
+  state: GameState,
+  roundId: 'seed' | 'series_a' | 'series_b' | 'series_c'
+): VcTermSheet[] {
+  const baseValuation = Math.max(calculateCompanyValuation(state), roundId === 'seed' ? 4000000 : roundId === 'series_a' ? 28000000 : roundId === 'series_b' ? 140000000 : 650000000);
+  const roundCashMap: Record<typeof roundId, number> = {
+    seed: 1200000,
+    series_a: 8500000,
+    series_b: 40000000,
+    series_c: 150000000,
+  };
+  const baseCash = roundCashMap[roundId];
+  const repBoost = 1 + Math.max(0, (state.reputation - 25) / 220);
+
+  return [
+    {
+      id: `${roundId}_friendly`,
+      roundId,
+      investorName: 'Sequoia Frontier Fund',
+      partnerName: 'Elena Vance',
+      partnerTitle: 'Managing Partner',
+      archetype: 'founder_friendly',
+      cashAmount: Math.round(baseCash * 0.85),
+      equityPct: roundId === 'seed' ? 8 : roundId === 'series_a' ? 11 : 13,
+      impliedValuation: Math.round(baseValuation * 1.12 * repBoost),
+      boardControl: 'Observer seat only',
+      perkLabel: '+6% Brand Hype',
+      perkType: 'hype',
+      perkValue: 6,
+      accent: 'emerald',
+      pitchNote: 'Keep maximum control while pairing with top-tier founder mentorship.',
+    },
+    {
+      id: `${roundId}_blitz`,
+      roundId,
+      investorName: 'Apex Velocity Capital',
+      partnerName: 'Marc Horowitz',
+      partnerTitle: 'General Partner',
+      archetype: 'blitzscale',
+      cashAmount: Math.round(baseCash * 1.45),
+      equityPct: roundId === 'seed' ? 15 : roundId === 'series_a' ? 18 : 21,
+      impliedValuation: Math.round(baseValuation * 0.96 * repBoost),
+      boardControl: '1 Board seat + veto',
+      perkLabel: '+$120k Press Launch',
+      perkType: 'enterprise_cash',
+      perkValue: 120000,
+      accent: 'amber',
+      pitchNote: 'Massive GPU war chest to out-spend rival frontier labs immediately.',
+    },
+    {
+      id: `${roundId}_strategic`,
+      roundId,
+      investorName: 'CloudScale Strategic',
+      partnerName: 'Kenji Takahashi',
+      partnerTitle: 'SVP Corporate Dev',
+      archetype: 'strategic',
+      cashAmount: Math.round(baseCash * 1.1),
+      equityPct: roundId === 'seed' ? 11 : roundId === 'series_a' ? 14 : 16,
+      impliedValuation: Math.round(baseValuation * 1.04 * repBoost),
+      boardControl: 'Advisory seat',
+      perkLabel: '+7% Reputation Boost',
+      perkType: 'reputation',
+      perkValue: 7,
+      accent: 'cyan',
+      pitchNote: 'Balanced capital paired with immediate enterprise credibility.',
+    },
+  ];
+}
+
+export function evaluateAnnualAiOscars(state: GameState, year: number): AwardCeremony {
+  const activeRivals = (state.competitors || []).filter((c) => c.foundedYear <= year);
+  const topRival = activeRivals.sort((a, b) => b.latestModelScore - a.latestModelScore)[0] || {
+    name: 'Synthex Labs',
+    latestModelName: 'Frontier-X',
+    latestModelScore: 76,
+    reputation: 70,
+  };
+
+  const bestModel = [...(state.trainedModels || [])].sort(
+    (a, b) => b.benchmarks.overallScore - a.benchmarks.overallScore
+  )[0];
+  const bestReason = [...(state.trainedModels || [])].sort(
+    (a, b) => b.benchmarks.reasoning - a.benchmarks.reasoning
+  )[0];
+  const topOss = [...(state.trainedModels || [])]
+    .filter((m) => m.isOpenWeights)
+    .sort((a, b) => (b.openSourceDownloads || 0) - (a.openSourceDownloads || 0))[0];
+
+  const categories: AwardCategory[] = [
+    {
+      id: 'model_of_year',
+      title: 'Frontier Model of the Year',
+      subtitle: 'Highest overall capability across independent suites',
+      playerEntry: bestModel?.name || 'No Release',
+      playerScore: bestModel?.benchmarks.overallScore || 0,
+      rivalEntry: topRival.latestModelName,
+      rivalLab: topRival.name,
+      rivalScore: topRival.latestModelScore,
+      playerWon: !!bestModel && bestModel.benchmarks.overallScore >= topRival.latestModelScore,
+      trophyLabel: `${year} Golden Weight`,
+      repBonus: 6,
+      hypeBonus: 10,
+    },
+    {
+      id: 'best_reasoning',
+      title: 'Best Reasoning & Agent Engine',
+      subtitle: 'Honoring breakthroughs in GSM8K, GPQA & autonomy',
+      playerEntry: bestReason ? `${bestReason.name}${bestReason.hasAgentHarness ? ' + Agent' : ''}` : 'No Entry',
+      playerScore: bestReason ? Math.min(99, bestReason.benchmarks.reasoning + (bestReason.hasAgentHarness ? 5 : 0)) : 0,
+      rivalEntry: `${topRival.latestModelName} Think`,
+      rivalLab: topRival.name,
+      rivalScore: Math.min(97, topRival.latestModelScore + 1),
+      playerWon:
+        !!bestReason &&
+        Math.min(99, bestReason.benchmarks.reasoning + (bestReason.hasAgentHarness ? 5 : 0)) >=
+          Math.min(97, topRival.latestModelScore + 1),
+      trophyLabel: `${year} Reasoning Laurel`,
+      repBonus: 5,
+      hypeBonus: 8,
+    },
+    {
+      id: 'oss_champion',
+      title: 'Open-Source Champion',
+      subtitle: 'Community impact across Hugging Face & GitHub',
+      playerEntry: topOss ? topOss.name : 'Closed Lab',
+      playerScore: topOss ? Math.min(99, 60 + Math.round((topOss.openSourceDownloads || 0) / 180)) : 0,
+      rivalEntry: 'OpenWeights-R',
+      rivalLab: 'OpenLab Collective',
+      rivalScore: 74,
+      playerWon: !!topOss && 60 + Math.round((topOss.openSourceDownloads || 0) / 180) >= 74,
+      trophyLabel: `${year} Open Torch`,
+      repBonus: 5,
+      hypeBonus: 12,
+    },
+    {
+      id: 'lab_of_year',
+      title: 'Breakthrough Lab of the Year',
+      subtitle: 'Reputation, shipping velocity, and market momentum',
+      playerEntry: state.companyName,
+      playerScore: Math.round(state.reputation * 0.65 + (state.brandAwareness || 0) * 0.35),
+      rivalEntry: topRival.name,
+      rivalLab: topRival.name,
+      rivalScore: Math.round(topRival.reputation * 0.72 + 12),
+      playerWon:
+        state.reputation * 0.65 + (state.brandAwareness || 0) * 0.35 >= topRival.reputation * 0.72 + 12,
+      trophyLabel: `${year} Studio Grand Prix`,
+      repBonus: 7,
+      hypeBonus: 12,
+    },
+  ];
+
+  const wins = categories.filter((c) => c.playerWon);
+  const totalRepGain = wins.reduce((s, c) => s + c.repBonus, 0);
+  const totalHypeGain = wins.reduce((s, c) => s + c.hypeBonus, 0);
+
+  return {
+    year,
+    hostLine:
+      wins.length >= 3
+        ? `A historic sweep by ${state.companyName} at the ${year} Global AI Awards!`
+        : wins.length > 0
+        ? `${state.companyName} takes home ${wins.length} trophy${wins.length > 1 ? 'ies' : ''} at the ${year} Global AI Awards.`
+        : `Tight race this year — keep scaling your benchmarks for ${year + 1}!`,
+    categories,
+    totalWins: wins.length,
+    totalRepGain,
+    totalHypeGain,
+  };
+}
+
+export function generateStudioCrisis(state: GameState, kind?: StudioCrisis['kind']): StudioCrisis {
+  const pool: StudioCrisis['kind'][] = ['thermal_spike', 'power_brownout'];
+  if ((state.employees || []).length > 0) pool.push('talent_poach');
+  const chosen = kind && pool.includes(kind) ? kind : pool[Math.floor(Math.random() * pool.length)];
+
+  if (chosen === 'thermal_spike') {
+    return {
+      id: `crisis_therm_${Date.now()}`,
+      kind: 'thermal_spike',
+      title: 'Cluster Thermal Spike',
+      summary: 'GPU intake temps jumped above 88°C in Rack Row B. Immediate action required to avoid silicon degradation.',
+      severity: 'critical',
+      date: state.currentDate,
+      choices: [
+        {
+          id: 'emergency_cool',
+          label: 'Rent Mobile Chillers ($18k)',
+          description: 'Bring external liquid cooling online immediately. Keeps training speed intact.',
+          cost: 18000,
+          effectLabel: '-$18k · +6% GPU Health · No Delay',
+          cashDelta: -18000,
+          reputationDelta: 2,
+          brandDelta: 0,
+          hardwareHealthDelta: 6,
+          trainingDaysPenalty: 0,
+        },
+        {
+          id: 'throttle_eco',
+          label: 'Switch Cluster to Eco Mode',
+          description: 'Drop power draw safely right away. Zero cash cost, slight training slowdown.',
+          cost: 0,
+          effectLabel: '$0 · Eco Mode · -4% Health',
+          cashDelta: 0,
+          reputationDelta: 0,
+          brandDelta: 0,
+          hardwareHealthDelta: -4,
+          trainingDaysPenalty: 2,
+          setPowerEco: true,
+        },
+      ],
+    };
+  }
+
+  if (chosen === 'power_brownout') {
+    return {
+      id: `crisis_pwr_${Date.now()}`,
+      kind: 'power_brownout',
+      title: 'Substation Power Brownout',
+      summary: 'Regional grid fluctuations just knocked out 30% of data center capacity right in the middle of peak traffic.',
+      severity: 'elevated',
+      date: state.currentDate,
+      choices: [
+        {
+          id: 'backup_gen',
+          label: 'Fire Backup Diesel + Cloud Burst ($22k)',
+          description: 'Seamless failover keeps API latency crisp and customers delighted.',
+          cost: 22000,
+          effectLabel: '-$22k · +3% Reputation · +4% Hype',
+          cashDelta: -22000,
+          reputationDelta: 3,
+          brandDelta: 4,
+          hardwareHealthDelta: 0,
+          trainingDaysPenalty: 0,
+        },
+        {
+          id: 'graceful_queue',
+          label: 'Queue Requests Gracefully ($0)',
+          description: 'Pause training briefly and protect cash reserves until grid stabilizes.',
+          cost: 0,
+          effectLabel: '$0 · -2% Reputation · +3d Training',
+          cashDelta: 0,
+          reputationDelta: -2,
+          brandDelta: -2,
+          hardwareHealthDelta: 0,
+          trainingDaysPenalty: 3,
+        },
+      ],
+    };
+  }
+
+  const targetEmp = state.employees[Math.floor(Math.random() * state.employees.length)];
+  const retentionCost = Math.max(12000, Math.round((targetEmp?.salaryMonthly || 9000) * 1.5));
+  return {
+    id: `crisis_poach_${Date.now()}`,
+    kind: 'talent_poach',
+    title: 'Rival Talent Poaching Offer',
+    summary: `A frontier competitor just offered ${targetEmp?.name || 'a key engineer'} a massive signing package to jump ship.`,
+    severity: 'elevated',
+    date: state.currentDate,
+    targetEmployeeName: targetEmp?.name,
+    choices: [
+      {
+        id: 'counter_bonus',
+        label: `Match Retention Bonus ($${Math.round(retentionCost / 1000)}k)`,
+        description: `Lock in ${targetEmp?.name || 'your lead'} and signal loyalty across the whole lab.`,
+        cost: retentionCost,
+        effectLabel: `-$${Math.round(retentionCost / 1000)}k · +3% Rep · Team Stays`,
+        cashDelta: -retentionCost,
+        reputationDelta: 3,
+        brandDelta: 1,
+        hardwareHealthDelta: 0,
+        trainingDaysPenalty: 0,
+        hireRetentionCost: true,
+      },
+      {
+        id: 'decline_match',
+        label: 'Hold Salary Discipline ($0)',
+        description: 'Preserve treasury cash, risking a brief morale and PR dip.',
+        cost: 0,
+        effectLabel: '$0 · -3% Rep · -2% Hype',
+        cashDelta: 0,
+        reputationDelta: -3,
+        brandDelta: -2,
+        hardwareHealthDelta: 0,
+        trainingDaysPenalty: 1,
+      },
+    ],
+  };
+}
+
+export const CRAB_MISSION_CATALOG: Record<
+  CrabMissionType,
+  {
+    type: CrabMissionType;
+    title: string;
+    description: string;
+    days: number;
+    dispatchCost: number;
+    baseCash: number;
+    repGain: number;
+    benchmarkBoost: number;
+    cooldownDays: number;
+    badge: string;
+  }
+> = {
+  bug_bounty: {
+    type: 'bug_bounty',
+    title: 'Bug Bounty Sweep',
+    description: 'Deploy your crab agent to hunt verified security bugs in sandboxed open-source repos.',
+    days: 4,
+    dispatchCost: 3500,
+    baseCash: 18500,
+    repGain: 3,
+    benchmarkBoost: 1,
+    cooldownDays: 7,
+    badge: 'Cash & Coding',
+  },
+  data_crawl: {
+    type: 'data_crawl',
+    title: 'Synthetic Data Synthesis',
+    description: 'Curate high-signal reasoning traces to lift model accuracy and Arena Elo.',
+    days: 5,
+    dispatchCost: 2800,
+    baseCash: 11000,
+    repGain: 2,
+    benchmarkBoost: 1,
+    cooldownDays: 9,
+    badge: '+1 Benchmark',
+  },
+  safety_redteam: {
+    type: 'safety_redteam',
+    title: 'Autonomous Red-Team Audit',
+    description: 'Run self-adversarial jailbreak tests to earn enterprise safety trust grants.',
+    days: 3,
+    dispatchCost: 3000,
+    baseCash: 14500,
+    repGain: 4,
+    benchmarkBoost: 1,
+    cooldownDays: 7,
+    badge: '+4 Reputation',
+  },
+};
+
+export function createCrabMission(
+  type: CrabMissionType,
+  model: TrainedModel,
+  date: GameDate
+): CrabMission {
+  const tpl = CRAB_MISSION_CATALOG[type];
+  const scoreMult = 1 + Math.min(0.6, Math.max(0, (model.benchmarks.overallScore - 60) / 100));
+  return {
+    id: `crab_${type}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    type,
+    title: tpl.title,
+    description: tpl.description,
+    modelId: model.id,
+    modelName: model.name,
+    totalDays: tpl.days,
+    daysRemaining: tpl.days,
+    dispatchCost: tpl.dispatchCost,
+    cashReward: Math.round(tpl.baseCash * scoreMult),
+    repReward: tpl.repGain,
+    benchmarkBoost: tpl.benchmarkBoost,
+    status: 'running',
+    startedDate: date,
+  };
+}

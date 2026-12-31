@@ -2,14 +2,12 @@ import React from 'react';
 import { GameState, GameSpeed } from '../simulation/types';
 import { soundManager } from '../sound/audio';
 import { triggerHaptic } from '../../utils/haptics';
-import { PWAInstallButton } from './PWAControls';
 import {
   Calendar,
   DollarSign,
-  TrendingUp,
-  TrendingDown,
+  GraduationCap,
   Users,
-  Award,
+  Building2,
   Bell,
   Play,
   Pause,
@@ -18,7 +16,6 @@ import {
   Volume2,
   VolumeX,
   Menu,
-  Coffee,
 } from 'lucide-react';
 
 interface TopHUDProps {
@@ -28,6 +25,9 @@ interface TopHUDProps {
   audioEnabled: boolean;
   onOpenNotifications: () => void;
   onOpenFinance: () => void;
+  onOpenHeadquarters: () => void;
+  onOpenResearch: () => void;
+  onOpenProducts: () => void;
   onOpenPause: () => void;
   unreadNotifsCount: number;
 }
@@ -44,177 +44,163 @@ export const TopHUD: React.FC<TopHUDProps> = ({
   audioEnabled,
   onOpenNotifications,
   onOpenFinance,
+  onOpenHeadquarters,
+  onOpenResearch,
+  onOpenProducts,
   onOpenPause,
   unreadNotifsCount,
 }) => {
   const { year, month, day } = gameState.currentDate;
-  const dateStr = `${MONTH_NAMES[Math.max(0, Math.min(11, month - 1))]} ${day}, ${year}`;
-  const shortDate = `${MONTH_NAMES[Math.max(0, Math.min(11, month - 1))]} '${String(year).slice(-2)}`;
+  const paddedDay = String(day).padStart(2, '0');
+  const paddedMonth = String(month).padStart(2, '0');
+  const numericDate = `${paddedDay}.${paddedMonth}.${year}`;
+  const fullDateTitle = `${MONTH_NAMES[Math.max(0, Math.min(11, month - 1))]} ${day}, ${year}`;
 
   const totalSubscribers = (gameState.products || []).reduce((acc, p) => acc + (p.activeSubscribers || 0), 0);
-  const coffeeDays = gameState.coffeeBoostDaysRemaining || 0;
+  const effectivePaused = gameState.isPaused || gameState.speed === 0;
 
-  const formatMoney = (val: number) => {
+  const formatMoneyCompact = (val: number) => {
     if (!Number.isFinite(val)) return '$0';
-    if (Math.abs(val) >= 1000000000) return `$${(val / 1000000000).toFixed(2)}B`;
-    if (Math.abs(val) >= 1000000) return `$${(val / 1000000).toFixed(2)}M`;
-    if (Math.abs(val) >= 1000) return `$${(val / 1000).toFixed(1)}k`;
-    return `$${Math.round(val).toLocaleString()}`;
+    if (Math.abs(val) >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(2)}B`;
+    if (Math.abs(val) >= 100_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
+    const rounded = Math.round(val);
+    const sign = rounded < 0 ? '-' : '';
+    const spaced = Math.abs(rounded)
+      .toString()
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return `${sign}$${spaced}`;
   };
 
+  const pillCls =
+    'pointer-events-auto h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full bg-[#041421]/60 hover:bg-[#061d2f]/75 backdrop-blur-md border border-white/15 shadow-[0_6px_22px_rgba(0,0,0,0.3)] flex items-center gap-2 text-slate-100 transition-colors whitespace-nowrap shrink-0';
+
   return (
-    <header className="absolute top-0 left-0 right-0 z-30 bg-slate-950/95 border-b border-slate-800/90 text-slate-100 select-none shadow-xl pt-safe">
-      <div className="h-14 sm:h-16 px-2 sm:px-4 flex items-center justify-between gap-1 sm:gap-3">
-        {/* Left: Company Identity, Date & Speed */}
-        <div className="flex items-center gap-1.5 sm:gap-3.5 min-w-0">
-          {/* Company Crest (hidden on xs so date + speed + cash never overlap) */}
-          <div className="hidden sm:flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-indigo-600 flex items-center justify-center font-bold text-white shadow-md border border-cyan-400/40 text-xs sm:text-sm tracking-wider shrink-0">
-              {gameState.companyName.substring(0, 2).toUpperCase()}
-            </div>
-            <div className="hidden md:block min-w-0">
-              <div className="text-sm font-bold text-slate-100 tracking-tight flex items-center gap-1.5">
-                <span className="truncate max-w-[140px]">{gameState.companyName}</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-700/50 uppercase font-mono">
-                  {gameState.mode}
-                </span>
-                {coffeeDays > 0 && (
-                  <span
-                    title={`Espresso boost active (+12% team output for ${coffeeDays}d)`}
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-600/50 text-[9px] font-mono"
-                  >
-                    <Coffee className="w-2.5 h-2.5" />
-                    {coffeeDays}d
-                  </span>
-                )}
-              </div>
-              <div className="text-[11px] text-slate-400 flex items-center gap-1 truncate">
-                <span className="truncate">{gameState.founderName}</span>
-                <span>·</span>
-                <span className="text-slate-300 font-medium">Rep {gameState.reputation}%</span>
-              </div>
-            </div>
-          </div>
+    <header className="absolute top-2 sm:top-3 left-0 right-0 z-30 pointer-events-none select-none pt-safe px-2 sm:px-5">
+      <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 sm:gap-3">
+        {/* 1. Treasury / Cash Capsule */}
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('light');
+            soundManager.playClick();
+            onOpenFinance();
+          }}
+          title={`Cash: ${gameState.infiniteCash ? 'Unlimited' : formatMoneyCompact(gameState.cash)} · Rev ${formatMoneyCompact(gameState.monthlyRevenueEst)}/mo · Burn ${formatMoneyCompact(gameState.monthlyExpenseEst)}/mo`}
+          aria-label={`Cash ${gameState.infiniteCash ? '$∞' : formatMoneyCompact(gameState.cash)}`}
+          className={`${pillCls} cursor-pointer`}
+        >
+          <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-white shrink-0">
+            <DollarSign className="w-3.5 h-3.5" />
+          </span>
+          <span
+            className={`text-xs sm:text-[13px] font-mono font-semibold tabular-nums ${
+              !gameState.infiniteCash && gameState.cash < 0 ? 'text-rose-300' : 'text-white'
+            }`}
+          >
+            {gameState.infiniteCash ? '$∞' : formatMoneyCompact(gameState.cash)}
+          </span>
+        </button>
 
-          <div className="hidden md:block h-8 w-px bg-slate-800 shrink-0" />
+        {/* 2. Research & Reputation Capsule */}
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('light');
+            soundManager.playClick();
+            onOpenResearch();
+          }}
+          title={`Unlocked Research: ${gameState.unlockedResearchIds.length} · Reputation ${gameState.reputation}%`}
+          aria-label={`Research ${gameState.unlockedResearchIds.length} unlocked, Reputation ${gameState.reputation}%`}
+          className={`${pillCls} cursor-pointer hidden md:flex`}
+        >
+          <GraduationCap className="w-4 h-4 text-slate-200/90 shrink-0" />
+          <span className="text-xs sm:text-[13px] font-mono font-semibold tabular-nums">
+            {gameState.unlockedResearchIds.length}
+          </span>
+          <span className="text-[11px] font-mono text-cyan-200/80 border-l border-white/15 pl-2">
+            {gameState.reputation}%
+          </span>
+        </button>
 
-          {/* Date & Calendar */}
-          <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-slate-900 border border-slate-800 whitespace-nowrap shrink-0">
-            <Calendar className="w-3.5 h-3.5 text-cyan-400 shrink-0 hidden sm:block" />
-            <span className="hidden sm:inline text-xs font-mono font-semibold text-slate-200">{dateStr}</span>
-            <span className="sm:hidden text-[11px] font-mono font-semibold text-slate-200">{shortDate}</span>
-          </div>
+        {/* 3. Subscribers / Reach Capsule */}
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('light');
+            soundManager.playClick();
+            onOpenProducts();
+          }}
+          title={`Active Subscribers: ${totalSubscribers.toLocaleString()} · Staff: ${gameState.employees.length}`}
+          aria-label={`Subscribers ${totalSubscribers.toLocaleString()}`}
+          className={`${pillCls} cursor-pointer hidden sm:flex`}
+        >
+          <Users className="w-4 h-4 text-slate-200/90 shrink-0" />
+          <span className="text-xs sm:text-[13px] font-mono font-semibold tabular-nums">
+            {totalSubscribers.toLocaleString().replace(/,/g, ' ')}
+          </span>
+        </button>
 
-          {/* Time Speed Controls */}
-          <div className="flex items-center gap-0 sm:gap-1 p-0.5 rounded-lg bg-slate-900 border border-slate-800 shrink-0">
+        {/* 4. Live Date & Speed Capsule */}
+        <div
+          className={`${pillCls} gap-1.5 sm:gap-2.5`}
+          title={`Simulation Date: ${fullDateTitle}`}
+        >
+          <Calendar className="w-3.5 h-3.5 text-cyan-300/90 shrink-0" />
+          <span className="text-xs sm:text-[13px] font-mono font-semibold tabular-nums text-white">
+            {numericDate}
+          </span>
+          <div className="h-4 w-px bg-white/15 mx-0.5" />
+          <div className="flex items-center gap-0.5">
             {(
               [
-                { s: 0 as GameSpeed, label: 'Pause simulation', title: 'Pause (P / Space)', active: 'bg-amber-600 text-white', Icon: Pause },
-                { s: 1 as GameSpeed, label: 'Normal speed', title: 'Normal Speed (1x)', active: 'bg-cyan-600 text-white', Icon: Play },
-                { s: 2 as GameSpeed, label: 'Fast speed', title: 'Fast Speed (2x)', active: 'bg-indigo-600 text-white', Icon: FastForward },
-                { s: 5 as GameSpeed, label: 'Ultra speed', title: 'Ultra Speed (5x)', active: 'bg-purple-600 text-white', Icon: Flame },
+                { s: 0 as GameSpeed, label: 'Pause simulation', title: 'Pause (P / Space)', activeCls: 'bg-amber-500 text-slate-950', Icon: Pause },
+                { s: 1 as GameSpeed, label: 'Normal speed', title: 'Normal Speed (1x)', activeCls: 'bg-cyan-400 text-slate-950', Icon: Play },
+                { s: 2 as GameSpeed, label: 'Fast speed', title: 'Fast Speed (2x)', activeCls: 'bg-sky-400 text-slate-950', Icon: FastForward },
+                { s: 5 as GameSpeed, label: 'Ultra speed', title: 'Ultra Speed (5x)', activeCls: 'bg-indigo-400 text-slate-950', Icon: Flame },
               ] as const
-            ).map(({ s, label, title, active, Icon }) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  soundManager.playClick();
-                  onSetSpeed(s);
-                }}
-                title={title}
-                aria-label={label}
-                className={`p-1.5 rounded-md transition-colors cursor-pointer min-w-[26px] min-h-[28px] sm:min-w-[28px] flex items-center justify-center ${
-                  gameState.speed === s ? active : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-              </button>
-            ))}
+            ).map(({ s, label, title, activeCls, Icon }) => {
+              const isSelected = s === 0 ? effectivePaused : !effectivePaused && gameState.speed === s;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    soundManager.playClick();
+                    onSetSpeed(s);
+                  }}
+                  title={title}
+                  aria-label={label}
+                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    isSelected ? activeCls : 'text-slate-300/80 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className="w-3 h-3" />
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Center: Live Economic Indicators */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        {/* 5. Company & Utility Controls Capsule */}
+        <div className={`${pillCls} pr-1.5 sm:pr-2 gap-1.5 sm:gap-2`}>
           <button
             type="button"
             onClick={() => {
               triggerHaptic('light');
               soundManager.playClick();
-              onOpenFinance();
+              onOpenHeadquarters();
             }}
-            className="flex items-center gap-1 sm:gap-2 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/80 hover:border-emerald-500/50 transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+            title={`${gameState.companyName} · ${gameState.founderName}`}
+            className="flex items-center gap-1.5 text-left cursor-pointer hover:text-cyan-200 transition-colors"
           >
-            <div className="hidden sm:flex w-7 h-7 rounded-lg bg-emerald-950/80 border border-emerald-500/40 items-center justify-center text-emerald-400 shrink-0">
-              <DollarSign className="w-4 h-4" />
-            </div>
-            <div className="text-left">
-              <div className="hidden sm:block text-[10px] uppercase font-bold text-slate-400 tracking-wider leading-tight">Cash</div>
-              <div
-                className={`text-[11px] sm:text-sm font-mono font-bold leading-tight whitespace-nowrap tabular-nums ${
-                  !gameState.infiniteCash && gameState.cash < 0 ? 'text-rose-400 animate-pulse' : 'text-emerald-400'
-                }`}
-              >
-                {gameState.infiniteCash ? '$∞' : formatMoney(gameState.cash)}
-              </div>
-            </div>
+            <Building2 className="w-4 h-4 text-slate-200/90 shrink-0" />
+            <span className="text-xs font-semibold tracking-tight max-w-[96px] sm:max-w-[130px] truncate">
+              {gameState.companyName}
+            </span>
           </button>
 
-          <div className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 whitespace-nowrap shrink-0">
-            <div className="w-7 h-7 rounded-lg bg-cyan-950/80 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider leading-tight">Rev /mo</div>
-              <div className="text-sm font-mono font-bold text-cyan-300 leading-tight whitespace-nowrap">
-                {formatMoney(gameState.monthlyRevenueEst)}
-              </div>
-            </div>
-          </div>
-
-          <div className="hidden lg:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 whitespace-nowrap shrink-0">
-            <div className="w-7 h-7 rounded-lg bg-rose-950/80 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
-              <TrendingDown className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider leading-tight">Burn /mo</div>
-              <div className="text-sm font-mono font-bold text-rose-300 leading-tight whitespace-nowrap">
-                {formatMoney(gameState.monthlyExpenseEst)}
-              </div>
-            </div>
-          </div>
-
-          <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 whitespace-nowrap shrink-0">
-            <div className="w-7 h-7 rounded-lg bg-purple-950/80 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
-              <Users className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider leading-tight">Subscribers</div>
-              <div className="text-sm font-mono font-bold text-purple-300 leading-tight whitespace-nowrap">
-                {totalSubscribers.toLocaleString()}
-              </div>
-            </div>
-          </div>
-
-          <div className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 whitespace-nowrap shrink-0">
-            <div className="w-7 h-7 rounded-lg bg-amber-950/80 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-              <Award className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider leading-tight">Team</div>
-              <div className="text-sm font-mono font-bold text-amber-300 leading-tight whitespace-nowrap">
-                {gameState.employees.length} staff
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Install, Audio, Notifications & Menu/Save */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          <div className="hidden sm:block">
-            <PWAInstallButton variant="compact" />
-          </div>
+          <div className="h-4 w-px bg-white/15" />
 
           <button
             type="button"
@@ -224,9 +210,9 @@ export const TopHUD: React.FC<TopHUDProps> = ({
             }}
             title={audioEnabled ? 'Mute Audio' : 'Unmute Audio'}
             aria-label={audioEnabled ? 'Mute Audio' : 'Unmute Audio'}
-            className="hidden sm:flex p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="hidden sm:flex w-7 h-7 rounded-full items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
-            {audioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+            {audioEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
           </button>
 
           <button
@@ -238,13 +224,11 @@ export const TopHUD: React.FC<TopHUDProps> = ({
             }}
             title="Notifications"
             aria-label="Notifications"
-            className="relative p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="relative w-7 h-7 rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
-            <Bell className="w-4 h-4" />
+            <Bell className="w-3.5 h-3.5" />
             {unreadNotifsCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold flex items-center justify-center border-2 border-slate-950">
-                {unreadNotifsCount > 9 ? '9+' : unreadNotifsCount}
-              </span>
+              <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#041421]" />
             )}
           </button>
 
@@ -257,9 +241,9 @@ export const TopHUD: React.FC<TopHUDProps> = ({
             }}
             title="Menu / Save (Esc)"
             aria-label="Open menu and save options"
-            className="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/60 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
-            <Menu className="w-4 h-4" />
+            <Menu className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

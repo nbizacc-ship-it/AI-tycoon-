@@ -1,0 +1,1663 @@
+Dude, I agree. The previous build got the business logic started but missed the entire visual identity of the game.
+
+Look at what we're actually aiming for:
+
+[Devices Tycoon on Steam](https://images.openai.com/static-rsc-4/9GN4JZINssMPGT49MUpVDl54zK1ypnB8z7jad00F4e3uHu-sd3ZVbigSfI0BaA6vjaJZNER-CVGK-Bb3bian_1n1RVXspQJvNwpXgsC6otL5TzUnrbKB1sfsrmJjwit2AtddHzQY3U7PeFy2l56S3B50y4-W2yFDZrTAt4EL_cE?purpose=inline)
+
+Executive offices
+
+[Roastery Games (@roasterygames) on X](https://images.openai.com/static-rsc-4/4yOUWyTHGVzmIW1u_F9HrIh9dCEBQxP0C87fJAvVDHQWnJnOx2zz2lLWzyetGVUs8CEtdOwLfnwvEfhUkDNGDp3l3w5i50TSV3NWlEqdKYOM-ohpXoz4vq_2OzeQH-pxFFm6ajhsBS6m7VoLuPCHL-CIdmlfZA8MtZJPZ4Y_q30?purpose=inline)
+
+Research laboratories
+
+[Devices Tycoon on Steam](https://images.openai.com/static-rsc-4/wMqXilf3GIYsfTt7w_ldP1wWCWWihBXMaz9To2qC6CDgr_RMKa3aAm3MKSI1uWCiz6tL33vwAFsP2dTBk6-m7JbQSiGMKzHvvrKJHhb_AQfjKfOLqTTBT5hzoRolWOgebt0awih4zXgGiSPfPc9V9uz2SBriG6VjnVfcEKz9MIA?purpose=inline)
+
+Infrastructure and production
+
+[Devices Tycoon on Steam](https://images.openai.com/static-rsc-4/fChLel-NBnoTp8N1KLRStRh9wh7BkLuJLOWv5DFm2SDRkllLomY0bPpg-8o5qJ640I5d9cX1ihOfaaqzNWn0bkhsm2EAR2xngtshbIYc0_ezfyDkAN_Bgwke9hNmSdBTLrVysH356t0Y7UM5Elz-X4olQ8fMO5HjvNjbzYkOTzU?purpose=inline)
+
+Employees and workspaces
+
+Notice the important details: actual rooms, furniture, perspective, lighting, equipment, employees and depth. The interface is integrated into the game world.
+
+That's the target. Not a dashboard with an isometric illustration attached to it.
+
+Google AI Studio's current Build mode supports React applications, multi-file development and generated visual assets through Nano Banana. This makes it a reasonable choice for this project.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://ai.google.dev\&sz=32)
+
+Google AI+1
+
+
+
+# AI TYCOON — Master Build Prompt
+
+
+
+Ready to paste
+
+&#x20;Full game specification · Browser · Historical + Sandbox
+
+
+
+Copy the complete prompt below into Google AI Studio → Build. Start a new project rather than asking it to modify the previous prototype.
+
+# BUILD AI TYCOON — A COMPLETE ISOMETRIC AI COMPANY MANAGEMENT SIMULATOR
+
+You are an expert game development studio consisting of a senior game designer, simulation economist, gameplay programmer, technical architect, UI/UX designer, 2.5D environment artist, character artist, asset designer and QA engineer.
+
+Your task is to DESIGN AND BUILD a complete, playable, visually sophisticated browser-based business simulation game called:
+
+# AI TYCOON
+
+### Build the intelligence industry.
+
+This is not a dashboard application, financial analytics tool, idle clicker or generic business-management website.
+
+It is a full-fledged isometric company management simulation inspired by the gameplay depth, environmental presentation, product editors, employee systems, historical progression and interconnected management mechanics of games such as Devices Tycoon and Console Tycoon by Roastery Games.
+
+Use their broad game-design principles as inspiration. Do not copy their proprietary artwork, code, logos, interface assets or exact layouts.
+
+The objective is to recreate that genre of game for the artificial intelligence industry.
+
+The player starts in 2019 as an unknown solo founder with almost nothing and gradually builds a globally influential AI company.
+
+The game must have detailed graphics, substantial gameplay, meaningful consequences, independent competing businesses, a realistic economic simulation and interconnected technology-development systems.
+
+Do not deliver a visual mockup. Implement an actual game.
+
+---
+
+# 1. NON-NEGOTIABLE VISUAL DIRECTION
+
+This is the highest priority.
+
+I specifically do NOT want:
+
+- Flat vector graphics.
+- Generic SVG illustrations.
+- Dashboard-first designs.
+- A collection of rectangular cards.
+- A static analytics website.
+- Neon gradients everywhere.
+- Emoji used as substitutes for actual game artwork.
+- Generic AI-generated landing-page layouts.
+- Blank rooms with a few icons.
+- Placeholder illustrations.
+- Stock photographs.
+- A single decorative isometric image surrounded by tables.
+
+I want a premium 2.5D isometric management game.
+
+## Art direction
+
+Use a coherent stylized 3D-rendered/isometric visual language.
+
+Characteristics:
+
+- Fixed orthographic isometric camera.
+- Consistent 3/4 perspective.
+- Detailed physical-looking furniture and equipment.
+- Realistic environmental lighting.
+- Soft ambient shadows.
+- Reflections on suitable surfaces.
+- Detailed flooring and walls.
+- Individually rendered room objects.
+- Believable miniature human characters.
+- Subtle environmental animation.
+- Natural-looking material textures.
+- High-quality rendered surfaces rather than flat vector shapes.
+
+Think of a carefully produced PC management simulation rather than a mobile app.
+
+The environment should resemble a miniature real world.
+
+## Main game layout
+
+The central majority of the screen must be the actual isometric game environment.
+
+Around it, integrate the following:
+
+TOP HUD:
+
+- Company name and logo.
+- Current date.
+- Cash balance.
+- Monthly revenue.
+- Monthly expenses.
+- Number of employees.
+- Active users.
+- Company reputation.
+- Notifications.
+
+BOTTOM NAVIGATION:
+
+- Headquarters.
+- Research.
+- Model laboratory.
+- Infrastructure.
+- Products.
+- Marketing.
+- Employees.
+- Finance.
+- Global market.
+- News and social feed.
+
+The navigation should resemble an actual management game interface.
+
+Use subtle translucent UI panels, carefully designed icons, compact typography and clear information hierarchy.
+
+Menus should open functional management screens while preserving the game's visual identity.
+
+Provide tooltips, notifications, contextual menus, hover effects and satisfying interaction feedback.
+
+The entire experience must be desktop-first, with a responsive layout for smaller screens.
+
+---
+
+# 2. GENERATE ORIGINAL GAME ASSETS
+
+DO NOT proceed with a visually unfinished game using placeholder assets.
+
+Use the available built-in image generation capabilities, including Nano Banana where available, to generate original assets specifically for this game.
+
+Generate the actual images and save them within the project.
+
+Do not merely describe the images that should exist.
+
+Create a consistent art bible and asset production pipeline before implementing the main environment.
+
+## Required asset catalogue
+
+### A. Environment assets
+
+Generate detailed isometric environments for:
+
+1. A tiny founder's rented room in 2019.
+2. A basic home office.
+3. A small two-person technology startup office.
+4. A growing startup headquarters.
+5. A modern research laboratory.
+6. An engineering and development office.
+7. A GPU infrastructure room.
+8. A server and networking facility.
+9. A large enterprise headquarters.
+10. An executive office.
+11. A meeting room.
+12. A conference and presentation venue.
+13. A product launch stage.
+14. A modern international technology campus.
+
+The environments must evolve with historical periods.
+
+A rented room in 2019 should not look like a futuristic 2035 technology campus.
+
+### B. Furniture and prop assets
+
+Create individual visual assets for:
+
+- Office desks.
+- Different generations of computers.
+- Laptops.
+- CRT monitors.
+- Modern monitors.
+- Keyboards and mice.
+- Office chairs.
+- Executive chairs.
+- Filing cabinets.
+- Bookshelves.
+- Whiteboards.
+- Meeting tables.
+- Projectors.
+- Research equipment.
+- GPU servers.
+- Server racks.
+- Networking equipment.
+- Cooling units.
+- Storage systems.
+- Office doors and windows.
+- Plants.
+- Lamps.
+- Wall decorations.
+- Packaging and shipping boxes.
+- Laboratory equipment.
+
+Furniture should be upgradeable.
+
+### C. Human character assets
+
+Create original employees:
+
+- Founder.
+- Research scientists.
+- ML engineers.
+- Software developers.
+- Data engineers.
+- Designers.
+- Product managers.
+- Marketing employees.
+- Recruiters.
+- Executives.
+- Finance specialists.
+- Administrative employees.
+
+Characters should have coherent proportions and consistent perspective.
+
+Create character animation frames or sprite sheets for:
+
+- Idle.
+- Walking.
+- Sitting.
+- Working at computers.
+- Discussing.
+- Presenting.
+- Celebrating.
+
+Characters should be visible inside rooms performing their roles.
+
+### D. Technology product assets
+
+Generate product illustrations for:
+
+- Language models.
+- AI assistants.
+- Image generation products.
+- Audio models.
+- Coding assistants.
+- API products.
+- Agent platforms.
+- Enterprise software.
+
+Also generate custom company logos, product icons, app icons, launch artwork and marketing banners.
+
+### Asset consistency requirements
+
+Maintain one coherent rendering style across every generated asset.
+
+For all isometric assets:
+
+- Maintain a consistent camera angle.
+- Maintain a consistent object scale.
+- Maintain lighting direction.
+- Maintain shadows.
+- Maintain perspective.
+- Ensure transparent backgrounds for individual props whenever supported.
+- Use complete scene backgrounds when individual transparent assets are not practical.
+
+Do not generate random unrelated imagery and combine it.
+
+Create an asset manifest containing filenames, dimensions, descriptions and intended usage.
+
+If the image generation system cannot generate one individual asset, create a visually consistent alternative using the available image-generation tools.
+
+Never silently replace the visual world with flat vector illustrations.
+
+---
+
+# 3. GAME START AND CAMPAIGNS
+
+Create a professionally designed opening screen.
+
+Title: AI TYCOON.
+
+Subtitle: Build the intelligence industry.
+
+Provide two game modes.
+
+## HISTORICAL CAMPAIGN
+
+Starting date: January 1, 2019.
+
+The player begins as a sole founder.
+
+Initial situation:
+
+- A modest rented room.
+- One basic laptop.
+- One smartphone.
+- Limited personal savings.
+- No employees.
+- No proprietary AI model.
+- No corporate infrastructure.
+- No investors.
+- No customers.
+- No brand recognition.
+
+The player must build everything.
+
+The game progresses historically, introducing technologies, market opportunities, industry developments, economic events and competitors at appropriate points in time.
+
+## SANDBOX CAMPAIGN
+
+Provide configuration options:
+
+- Starting year.
+- Starting capital.
+- Company location.
+- Difficulty.
+- Initial employees.
+- Available technologies.
+- Economic difficulty.
+- Competitor difficulty.
+
+Allow the player to create an alternate-history AI industry.
+
+---
+
+# 4. EARLY-GAME EXPERIENCE: THE SOLO FOUNDER
+
+The first hours of gameplay must feel different from running a multinational corporation.
+
+The player initially has to personally perform several activities.
+
+Create a realistic early-game environment.
+
+The smartphone is an important interactive object.
+
+When clicked, it opens a mobile-style operating system with applications:
+
+1. Freelance marketplace.
+2. Social media.
+3. Technology news.
+4. Email.
+5. Banking.
+6. Contacts.
+7. Job listings.
+8. Calendar.
+
+## Freelance marketplace
+
+The player can search for small contracts.
+
+Examples:
+
+- Python programming.
+- Dataset cleaning.
+- Data analysis.
+- Basic machine learning projects.
+- Automation scripts.
+- Website development.
+- API integrations.
+
+Every gig has:
+
+- Client.
+- Description.
+- Payment.
+- Deadline.
+- Difficulty.
+- Required skill.
+- Reputation impact.
+
+Accept and complete contracts to earn initial capital.
+
+The player should be able to progress from freelance work to founding a small company.
+
+## Social media and technology news
+
+Generate a believable simulated social feed.
+
+Include:
+
+- Research announcements.
+- Technology launches.
+- Startup funding news.
+- New AI papers.
+- Company announcements.
+- Public executive interviews.
+- Hardware announcements.
+- Industry controversies.
+- Economic developments.
+
+The feed must evolve with the simulation date.
+
+Do not publish technologies before they historically existed.
+
+The player can follow companies, researchers and industry personalities.
+
+---
+
+# 5. THE RESEARCH SYSTEM
+
+Research must be one of the deepest mechanics in the game.
+
+Create a detailed technology research tree.
+
+Categories:
+
+### Machine learning fundamentals
+
+- Linear models.
+- Optimization.
+- Gradient descent.
+- Neural networks.
+- Deep learning.
+- Regularization.
+
+### Language models
+
+- Tokenization.
+- Embeddings.
+- Attention mechanisms.
+- Transformer architecture.
+- Decoder-only models.
+- Scaling laws.
+- Context windows.
+
+### Training technology
+
+- Distributed training.
+- Mixed precision.
+- Optimization methods.
+- Checkpointing.
+- Data parallelism.
+- Model parallelism.
+- Training stability.
+
+### Fine-tuning
+
+- Supervised fine-tuning.
+- Instruction tuning.
+- Preference optimization.
+- Reinforcement learning.
+- Distillation.
+
+### Multimodal AI
+
+- Computer vision.
+- Image understanding.
+- Image generation.
+- Audio recognition.
+- Speech generation.
+- Video understanding.
+
+### Inference
+
+- Quantization.
+- KV caching.
+- Batching.
+- Speculative decoding.
+- Model optimization.
+- Serving infrastructure.
+
+### Advanced AI
+
+- Reasoning systems.
+- Tool use.
+- Autonomous agents.
+- Multi-agent coordination.
+- Long-term memory.
+- Planning.
+
+### Safety and alignment
+
+- Evaluation.
+- Instruction following.
+- Hallucination reduction.
+- Privacy.
+- Robustness.
+- Safety research.
+
+Each research project should have:
+
+- Research duration.
+- Financial cost.
+- Required technology.
+- Required employees.
+- Research difficulty.
+- Probability of success.
+- Knowledge reward.
+- Unlockable capabilities.
+
+Research should be affected by employee quality, compute, funding and technical expertise.
+
+Do not make research points an arbitrary currency that unlocks everything without consequences.
+
+---
+
+# 6. THE MODEL CREATION EDITOR
+
+This is one of the game's most important interfaces.
+
+Create an elaborate interactive model development editor.
+
+The player should be able to create original AI models.
+
+### Model identity
+
+- Model name.
+- Company.
+- Model generation.
+- Release version.
+- Model description.
+- Target market.
+- Intended application.
+
+### Model architecture
+
+Allow selection of:
+
+- Dense Transformer.
+- Mixture of Experts.
+- Encoder-based architecture.
+- Encoder-decoder architecture.
+- Specialized smaller models.
+
+### Technical properties
+
+- Parameter count.
+- Number of layers.
+- Attention heads.
+- Hidden dimensions.
+- Vocabulary size.
+- Context length.
+- Precision.
+- Quantization.
+- Supported modalities.
+
+Offer appropriate presets and advanced configuration.
+
+Parameter options should evolve with technology and available infrastructure.
+
+### Training configuration
+
+Allow the player to configure:
+
+- Pretraining.
+- Dataset selection.
+- Dataset quantity.
+- Dataset quality.
+- Training token count.
+- Compute allocation.
+- Training duration.
+- Batch size.
+- Learning rate.
+- Optimization method.
+- Distributed training options.
+
+The game should calculate approximate resource consumption and cost.
+
+### Training simulation
+
+When the player presses TRAIN:
+
+1. Validate model configuration.
+2. Check available compute.
+3. Check training budget.
+4. Estimate training duration.
+5. Reserve infrastructure.
+6. Start a visible training process.
+7. Show meaningful progress.
+8. Generate checkpoints.
+9. Potentially encounter training instability.
+10. Calculate final model quality.
+11. Generate benchmark results.
+
+Show actual game consequences.
+
+Training success must depend on data quality, model architecture, compute, training configuration, research knowledge and employee expertise.
+
+Increasing parameter count should not automatically produce a better model.
+
+### Model benchmarks
+
+Create distinct evaluation categories:
+
+- General knowledge.
+- Mathematical reasoning.
+- Coding.
+- Writing.
+- Instruction following.
+- Context retention.
+- Vision.
+- Tool use.
+- Speed.
+- Reliability.
+- Safety.
+
+Results should be numerical and comparable against other companies.
+
+---
+
+# 7. COMPUTE AND INFRASTRUCTURE
+
+Create a substantial infrastructure management department.
+
+The player must make real economic decisions about computing resources.
+
+### GPU suppliers
+
+Include historical and fictional suppliers.
+
+Use actual public hardware families where historically appropriate.
+
+The available suppliers should evolve over time.
+
+Purchasing options:
+
+- Buy GPUs.
+- Rent GPU instances.
+- Lease servers.
+- Sign cloud contracts.
+- Build a private cluster.
+- Expand a data centre.
+
+### Infrastructure management
+
+Every server or compute cluster should have properties:
+
+- GPU type.
+- GPU quantity.
+- Memory.
+- Processing capacity.
+- Storage.
+- Network bandwidth.
+- Electricity consumption.
+- Cooling requirements.
+- Maintenance.
+- Purchase cost.
+- Rental price.
+- Reliability.
+
+Include supplier relationships, capacity shortages, delivery delays and pricing changes.
+
+### Data centre development
+
+The player should eventually be able to build and expand data centres.
+
+Include:
+
+- Land.
+- Construction.
+- Racks.
+- Networking.
+- Electricity.
+- Cooling.
+- Storage.
+- Physical security.
+- Maintenance.
+
+Make this an actual management subsystem rather than decorative menu options.
+
+---
+
+# 8. PRODUCT DEVELOPMENT
+
+The company must be able to create an entire ecosystem of AI products.
+
+Each product should require appropriate model capabilities, engineering and development resources.
+
+Product categories:
+
+### Consumer AI
+
+- AI chatbot.
+- Personal assistant.
+- Research assistant.
+- Writing assistant.
+- Study assistant.
+
+### Developer products
+
+- AI API.
+- Coding assistant.
+- Code completion.
+- Agent development platform.
+- Embedding API.
+
+### Generative AI
+
+- Image generation.
+- Image editing.
+- Text-to-speech.
+- Speech recognition.
+- Video generation.
+
+### Enterprise products
+
+- Enterprise chatbot.
+- Private AI deployment.
+- Document intelligence.
+- Business automation.
+- Data analytics.
+
+### Advanced products
+
+- Autonomous agents.
+- Multi-agent systems.
+- AI operating platform.
+- AI research tools.
+
+Each product should have:
+
+- Name.
+- Model dependency.
+- Features.
+- Development period.
+- Development cost.
+- Target audience.
+- Release date.
+- Pricing.
+- Marketing.
+- Customer acquisition.
+- Reviews.
+- Maintenance.
+- Revenue.
+
+The player should be able to release several products simultaneously.
+
+Products should compete for engineering resources and company attention.
+
+---
+
+# 9. PRODUCT FEATURE DEVELOPMENT
+
+Allow players to add features to existing products.
+
+For example, an AI chatbot could gradually introduce:
+
+- Text conversations.
+- File uploads.
+- PDF understanding.
+- Image uploads.
+- Vision understanding.
+- Image generation.
+- Web search.
+- Voice interaction.
+- Memory.
+- Projects.
+- Coding tools.
+- File creation.
+- Agents.
+- Advanced reasoning.
+- Mobile applications.
+
+Features should have:
+
+- Technology prerequisites.
+- Development cost.
+- Required staff.
+- Infrastructure requirements.
+- Customer demand.
+- Release impact.
+
+A feature should create new competitive advantages but also generate additional operating costs.
+
+---
+
+# 10. COMPETITORS AND INDUSTRY SIMULATION
+
+The world must not revolve around the player.
+
+Build an active industry with independent competitors.
+
+Include historical companies:
+
+- OpenAI.
+- Google / Google DeepMind.
+- Anthropic.
+- Meta AI.
+- Microsoft AI.
+- xAI.
+- Other relevant AI startups and research organizations.
+
+Use historically appropriate founding dates, corporate structures, leadership and technology availability.
+
+For example, xAI should not exist as a competitor in 2019 because it was founded later.
+
+Represent real public executives through clearly fictionalized game profiles based only on public information.
+
+Characters can include:
+
+- Sam Altman.
+- Dario Amodei.
+- Demis Hassabis.
+- Mark Zuckerberg.
+- Elon Musk.
+- Other relevant public industry figures.
+
+Do not present fictional dialogue or simulated strategic decisions as genuine private events.
+
+## Independent competitor AI
+
+Every competing company needs its own simulation state:
+
+- Financial resources.
+- Revenue.
+- Cash reserves.
+- Employees.
+- Research projects.
+- Compute infrastructure.
+- Model capabilities.
+- Product portfolio.
+- Marketing.
+- Reputation.
+- Market share.
+- Business strategy.
+
+Competitors should independently:
+
+- Conduct research.
+- Train models.
+- Release products.
+- Improve existing products.
+- Change subscription prices.
+- Adjust API pricing.
+- Recruit employees.
+- Acquire startups.
+- Sign partnerships.
+- Expand infrastructure.
+- Launch marketing campaigns.
+- React to player actions.
+
+Use goal-oriented decision-making and utility-based AI agents.
+
+Do not use random events as a substitute for actual competitive intelligence.
+
+A competitor should make decisions based on its finances, technical position, strategy, industry conditions and available opportunities.
+
+Different companies should have different strategic personalities.
+
+Some prioritize research.
+
+Some prioritize profitability.
+
+Some prioritize consumer adoption.
+
+Some prioritize open models.
+
+Some prioritize enterprise customers.
+
+Their strategies can evolve over time.
+
+---
+
+# 11. EMPLOYEE MANAGEMENT AND TALENT ACQUISITION
+
+Create an actual employee management system.
+
+Departments:
+
+- Research.
+- Machine learning engineering.
+- Software engineering.
+- Data engineering.
+- Infrastructure.
+- Product.
+- Design.
+- Marketing.
+- Sales.
+- Finance.
+- Human resources.
+- Legal.
+- Leadership.
+
+Every employee has:
+
+- Name.
+- Profile.
+- Portrait.
+- Age-appropriate fictional career history.
+- Role.
+- Expertise.
+- Experience.
+- Salary.
+- Productivity.
+- Loyalty.
+- Reputation.
+- Ambition.
+- Creativity.
+- Leadership.
+- Specialization.
+
+Generate a pool of individual candidates.
+
+The player can:
+
+- Browse candidates.
+- Offer employment.
+- Negotiate compensation.
+- Offer signing bonuses.
+- Promote employees.
+- Train employees.
+- Assign projects.
+- Create teams.
+- Dismiss employees.
+
+Employees should have different skills and strengths.
+
+Hiring a talented researcher should improve suitable research projects rather than simply increasing a generic company score.
+
+## High-value talent acquisitions
+
+Allow companies to acquire:
+
+- Research teams.
+- Startups.
+- Patents and intellectual property.
+- Technology divisions.
+- Specialized engineering groups.
+
+Create expensive talent acquisition scenarios inspired by major real-world talent deals.
+
+Such decisions should have major financial consequences.
+
+The player can compete with rivals to acquire elite talent.
+
+Employees can reject offers, negotiate and leave for competitors.
+
+---
+
+# 12. CONSUMER AND DEVELOPER AGENTS
+
+The market must consist of simulated customers with individual preferences.
+
+Create distinct consumer populations:
+
+- Students.
+- Researchers.
+- Software developers.
+- Professionals.
+- Businesses.
+- Enterprises.
+- Government institutions.
+- Content creators.
+
+Each population has different needs, technical expectations, price sensitivity and purchasing power.
+
+### Developer agents
+
+Developer bots should:
+
+- Evaluate API pricing.
+- Evaluate model speed.
+- Compare benchmark quality.
+- Read documentation.
+- Test APIs.
+- Choose providers.
+- Change providers.
+- Recommend products.
+- Influence developer adoption.
+
+### Consumer agents
+
+Consumers should:
+
+- Discover products.
+- Try free plans.
+- Subscribe.
+- Cancel subscriptions.
+- Leave reviews.
+- Compare competitors.
+- Recommend products.
+- Change brands.
+
+Demand should depend on:
+
+- Price.
+- Quality.
+- Availability.
+- Marketing.
+- Reputation.
+- Competitor offerings.
+- Regional market conditions.
+
+Make the market dynamic.
+
+Avoid giving the player automatic customers simply for releasing a product.
+
+---
+
+# 13. MARKETING AND BRAND DEVELOPMENT
+
+Create a marketing management subsystem.
+
+Campaign types:
+
+- Social media.
+- Video advertisements.
+- Search advertising.
+- Influencer partnerships.
+- Developer outreach.
+- Research sponsorships.
+- Conferences.
+- Public announcements.
+- Product launches.
+- Enterprise sales.
+
+Each campaign should have:
+
+- Budget.
+- Target audience.
+- Duration.
+- Reach.
+- Expected conversion.
+- Actual results.
+- Brand impact.
+
+Allow the player to establish a distinct brand identity.
+
+Include a company logo editor, product branding and marketing material editor.
+
+Reputation should influence hiring, customer trust, partnerships and investor interest.
+
+---
+
+# 14. MONETIZATION AND PRICING
+
+Allow detailed control over business models.
+
+### Consumer subscriptions
+
+Create multiple pricing tiers:
+
+- Free.
+- Basic.
+- Pro.
+- Premium.
+- Enterprise.
+
+Players can customize:
+
+- Monthly cost.
+- Usage limits.
+- Model access.
+- Available features.
+- Rate limits.
+- Priority access.
+
+### API pricing
+
+Allow custom:
+
+- Input token prices.
+- Output token prices.
+- Rate limits.
+- Free credits.
+- Volume discounts.
+- Enterprise contracts.
+
+Calculate revenue and compute expenditure.
+
+### Open-weight and open-source strategies
+
+The player should decide whether to:
+
+- Keep models proprietary.
+- Release open weights.
+- Provide open-source tooling.
+- License models commercially.
+- Allow self-hosting.
+- Monetize hosted services.
+
+Model openness should create genuine advantages and disadvantages.
+
+For example, open releases can increase developer adoption, transparency and community contribution, but can reduce exclusive commercial control and increase competitive pressure.
+
+---
+
+# 15. FINANCIAL MANAGEMENT
+
+Create an actual financial simulation.
+
+Track:
+
+- Cash.
+- Revenue.
+- Expenses.
+- Salaries.
+- Compute costs.
+- Electricity.
+- Data storage.
+- Marketing.
+- Research.
+- Infrastructure.
+- Product development.
+- Office rental.
+- Taxes.
+- Investments.
+- Loans.
+- Acquisitions.
+
+Provide financial reporting:
+
+- Monthly income statement.
+- Annual financial results.
+- Cash flow.
+- Burn rate.
+- Runway.
+- Gross margin.
+- Operating margin.
+- Customer acquisition cost.
+- Lifetime value.
+- Revenue by product.
+
+These should be backed by the simulation engine.
+
+Make poor financial management capable of causing bankruptcy.
+
+Allow fundraising and strategic investments.
+
+Investors should evaluate:
+
+- Company traction.
+- Technology.
+- Team.
+- Revenue.
+- Market position.
+- Financial risk.
+
+---
+
+# 16. HISTORICAL TIMELINE
+
+The historical campaign begins on January 1, 2019.
+
+Historical progression should be a central game mechanic.
+
+Use accurate historical periods for company emergence, technologies, product releases and industry milestones.
+
+Suggested broad progression:
+
+2019:
+
+- Modern transformer research.
+- Growing language-model research.
+- Small AI startup ecosystem.
+- Early generative AI developments.
+
+2020:
+
+- COVID-19 pandemic.
+- Remote work.
+- Changing cloud demand.
+- Supply-chain disruptions.
+- Digital transformation.
+
+2021:
+
+- Scaling research.
+- Growing investment.
+- More capable language models.
+- Infrastructure competition.
+
+2022:
+
+- Generative AI expansion.
+- Image generation breakthroughs.
+- Chat-based AI opportunities.
+- Greater public attention.
+
+2023:
+
+- Mainstream AI adoption.
+- Strong developer API growth.
+- Competition and talent wars.
+- Open-weight models.
+
+2024:
+
+- Advanced multimodality.
+- Better reasoning.
+- Voice and vision products.
+- Larger AI ecosystems.
+
+2025 onward:
+
+- Agent platforms.
+- Advanced reasoning systems.
+- Increasing compute competition.
+- More mature commercial AI markets.
+
+Beyond historical documented events, create a plausible alternate future.
+
+Technology should not unlock arbitrarily. Use research prerequisites and historical availability.
+
+## COVID-19 side quest
+
+Create a dedicated 2020 world event.
+
+Give it real economic and operational consequences.
+
+Possible effects:
+
+- Office restrictions.
+- Remote working.
+- Supply-chain delays.
+- Changing hardware availability.
+- Shifting technology demand.
+- Cloud infrastructure pressure.
+- Investor uncertainty.
+- New enterprise opportunities.
+
+Give players several strategic responses.
+
+The event must affect company finances, employee productivity, demand and infrastructure.
+
+Treat the pandemic respectfully. Do not turn real suffering into a trivial reward mechanic.
+
+---
+
+# 17. THE ISOMETRIC OFFICE MANAGEMENT SYSTEM
+
+The office is a core part of the experience.
+
+Create a system where the player can:
+
+- View the whole office.
+- Zoom in and out.
+- Pan around.
+- Select rooms.
+- Expand office space.
+- Purchase furniture.
+- Place equipment.
+- Hire employees.
+- Assign departments.
+- Upgrade facilities.
+
+Employees should physically occupy their respective rooms.
+
+Different rooms have different functions.
+
+Examples:
+
+- Research scientists work in research laboratories.
+- Developers work in engineering offices.
+- Infrastructure employees work in data facilities.
+- Managers occupy management areas.
+
+Office upgrades should improve capacity, comfort and productivity.
+
+The office should visibly change when upgraded.
+
+The environment should evolve from a simple rented room to a large enterprise campus.
+
+---
+
+# 18. GAME EVENTS, QUESTS AND NEWS
+
+Create a dynamic events system.
+
+Examples:
+
+- Investor offers.
+- Competitor model announcements.
+- Employee resignations.
+- Hardware shortages.
+- Research breakthroughs.
+- Training failures.
+- Security incidents.
+- New partnership offers.
+- Enterprise contracts.
+- Government tenders.
+- Customer complaints.
+- Successful product launches.
+- Public reputation events.
+- Talent acquisition opportunities.
+
+Create a mission and milestone system.
+
+Do not force every player to follow one predetermined strategy.
+
+Allow different routes to success.
+
+---
+
+# 19. TECHNICAL ARCHITECTURE
+
+Build this as a maintainable application rather than a monolithic component.
+
+Recommended architecture:
+
+Frontend:
+
+- React.
+- TypeScript.
+- Vite.
+- CSS modules or a well-structured design system.
+
+Game engine:
+
+- Phaser 3 or an appropriate isometric rendering engine.
+- Use a fixed orthographic isometric world.
+- Separate world rendering from management UI.
+- Support camera movement, zoom, selection, object placement and animations.
+
+Simulation:
+
+- Independent TypeScript simulation engine.
+- Deterministic economic calculations.
+- Independent competitor agents.
+- Consumer and developer agents.
+- Historical event engine.
+- Research progression.
+- Model training simulation.
+- Financial accounting.
+- Game calendar.
+
+Persistence:
+
+- IndexedDB for game saves.
+- Automatic saves.
+- Multiple save slots.
+- Export and import saves.
+- Versioned save format.
+- No forced account registration.
+
+Architecture should be modular.
+
+Suggested modules:
+
+src/\
+game/\
+engine/\
+world/\
+camera/\
+objects/\
+characters/\
+animations/\
+simulation/\
+economy/\
+companies/\
+competitors/\
+consumers/\
+developers/\
+research/\
+training/\
+infrastructure/\
+marketing/\
+history/\
+events/\
+systems/\
+employees/\
+products/\
+finance/\
+notifications/\
+progression/\
+persistence/\
+assets/\
+environments/\
+characters/\
+furniture/\
+equipment/\
+products/\
+icons/\
+audio/\
+ui/\
+hud/\
+menus/\
+editors/\
+modals/\
+panels/
+
+Adapt this architecture as required, but maintain separation of concerns.
+
+Do not put the entire simulation in App.tsx.
+
+The game must be able to continue running without any external AI API.
+
+Optional Gemini integration can be used for additional NPC dialogue or news descriptions, but it must be server-side, optional and disabled or safely fallback-enabled when no API is available.
+
+The game must not depend on an API call for its core simulation.
+
+---
+
+# 20. GAME PERFORMANCE
+
+Target ordinary laptop hardware.
+
+The game should run smoothly on:
+
+- Intel Core i5 10th generation.
+- 8 GB RAM.
+- Integrated graphics.
+- 1080p browser display.
+
+Avoid unnecessary real-time 3D rendering.
+
+Use pre-rendered high-quality isometric assets and optimized 2.5D scene composition.
+
+Use asset atlases, lazy loading, caching and efficient simulation updates.
+
+Provide settings for:
+
+- Graphics quality.
+- Animation quality.
+- Audio.
+- Simulation speed.
+- UI scaling.
+
+Do not let background NPC simulation slow down the game.
+
+---
+
+# 21. GAMEPLAY QUALITY AND BALANCE
+
+The game must feel like a proper business simulation.
+
+Important principles:
+
+1. Every significant action must have meaningful consequences.
+2. Model size does not automatically equal quality.
+3. More compute costs more money.
+4. Better research requires expertise and time.
+5. Marketing cannot permanently compensate for an inferior product.
+6. Better models should still require reliable infrastructure.
+7. Competitors act independently.
+8. Talent acquisition should be expensive and strategically meaningful.
+9. Customers should have realistic price sensitivity.
+10. Open-weight and proprietary models should both be viable strategies.
+11. The player can lose money and go bankrupt.
+12. The player can recover from setbacks.
+13. Historical campaigns must respect historical technology availability.
+14. Sandbox campaigns allow alternate histories.
+
+Provide multiple difficulty settings.
+
+---
+
+# 22. STARTING GAMEPLAY AND TUTORIAL
+
+Build a complete first playable progression.
+
+When a new historical game begins:
+
+The player enters January 2019.
+
+They see their modest rented room and interact with their laptop and smartphone.
+
+Tutorial progression:
+
+1. Check bank balance.
+2. Explore the freelance marketplace.
+3. Complete the first contract.
+4. Earn initial capital.
+5. Start foundational machine learning research.
+6. Develop transformer research.
+7. Hire the first employee.
+8. Acquire an appropriate dataset.
+9. Purchase or rent the first compute resources.
+10. Configure the first AI model.
+11. Begin model training.
+12. Evaluate the model.
+13. Release the first AI product.
+14. Publish a website.
+15. Begin marketing.
+16. Acquire the first customers.
+17. Generate recurring revenue.
+18. Expand the office.
+
+Make this sequence interactive and understandable.
+
+The player should also be free to experiment beyond the tutorial.
+
+---
+
+# 23. COMPLETION REQUIREMENTS
+
+This is extremely important.
+
+Do not stop after creating:
+
+- A home screen.
+- A dashboard.
+- A static office illustration.
+- A fake company profile.
+- A set of decorative navigation buttons.
+
+Build functional interactions.
+
+Every major button must perform its intended action.
+
+Every major screen must display real simulation data.
+
+All systems must read and update the same persistent game state.
+
+Do not create fake buttons that merely show "Coming Soon".
+
+Do not substitute placeholder calculations for the economic simulation.
+
+Do not hide missing features behind decorative panels.
+
+## Mandatory working systems
+
+At minimum, the completed game must support:
+
+- Starting both campaign types.
+- Saving and loading games.
+- Advancing the game calendar.
+- Earning freelance money.
+- Research progression.
+- Hiring and employee assignments.
+- Purchasing compute.
+- Creating models.
+- Training models.
+- Evaluating model performance.
+- Releasing models.
+- Developing AI products.
+- Setting subscription pricing.
+- Setting API pricing.
+- Marketing campaigns.
+- Customer acquisition.
+- Revenue and expense calculations.
+- Competitor progression.
+- Historical events.
+- COVID-19 event choices.
+- Office expansion.
+- Bankruptcy and recovery mechanics.
+
+All core systems must work without requiring a Gemini API key.
+
+---
+
+# 24. QA AND FINAL VALIDATION
+
+Before finishing:
+
+1. Run the application.
+2. Check for TypeScript errors.
+3. Check for runtime errors.
+4. Test new game creation.
+5. Test both game modes.
+6. Test the complete first-game progression.
+7. Test research prerequisites.
+8. Test compute purchasing.
+9. Test model training.
+10. Test model release.
+11. Test product launch.
+12. Test subscription and API pricing.
+13. Test marketing and customer growth.
+14. Test competitor actions.
+15. Test date progression.
+16. Test COVID-19 event choices.
+17. Test save and load.
+18. Test refreshing the browser.
+19. Test asset loading and missing image handling.
+20. Verify that the core interactions are functional.
+
+Fix any issues found.
+
+Do not claim a feature is complete if it is only represented visually.
+
+---
+
+# FINAL CREATIVE DIRECTION
+
+I want the player to genuinely feel like they are building an AI company.
+
+I want to look at my office and see my employees working.
+
+I want to open the research laboratory and see the research team.
+
+I want to purchase GPUs, watch my infrastructure grow and worry about the bills.
+
+I want to create my own language models, name them, configure them, train them, evaluate them and release them.
+
+I want competitors to make their own decisions.
+
+I want to receive investor offers, negotiate with executives, hire exceptional researchers and compete for market share.
+
+I want the world to move from 2019 through the AI boom and beyond.
+
+I want the 2020 pandemic to change the economic environment.
+
+I want the freedom to create a completely different AI industry in sandbox mode.
+
+The visual presentation must be comparable in ambition to a premium PC isometric business-management game, not a generic AI startup dashboard.
+
+Build the world, assets, simulation, interface and gameplay as one cohesive product.
+
+## EXECUTION INSTRUCTIONS
+
+Do not respond with an implementation plan.
+
+Do not ask me to choose between frameworks.
+
+Do not give me a prototype proposal.
+
+Start building the application and generating its visual assets immediately.
+
+Make sensible technical decisions independently.
+
+Prioritize a complete, playable, coherent game over an enormous collection of disconnected features.
+
+If the full specification exceeds a single implementation pass, implement the entire core game loop first and then continue building the remaining systems within the same project. Do not falsely label unfinished systems as complete.
+
+The final result must be a running, playable browser game with original visual assets, persistent saves and a substantial functional simulation.
+
+PROJECT NAME: AI TYCOON.
+
+START DEVELOPMENT NOW.
+
+## How to get the best result from AI Studio
+
+Use Build mode, not the ordinary chat interface.
+
+1. Open [Google AI Studio](https://aistudio.google.com/?utm_source=chatgpt.com).
+2. Open Build.
+3. Create a new web application.
+4. Paste the entire master prompt.
+5. Allow image generation / Nano Banana asset generation when prompted.
+6. Let it create the project and inspect the actual preview.
+
+### One important instruction after its first build
+
+Don't immediately accept the first generated result. Check whether the room is genuinely rendered as an environment, whether furniture is actual artwork, and whether the game interactions work.
+
+If it produces another dashboard, give it this corrective instruction:
+
+The current output does not meet the requested visual direction. Stop adding dashboard cards and generic vector graphics.
+
+Rework the game presentation around an actual, detailed, fixed-perspective 2.5D isometric environment.
+
+Generate original raster-rendered game assets for the rooms, furniture, computers, servers, characters and equipment. Create a coherent asset library and use those assets inside the playable world.
+
+The isometric office must occupy the primary game viewport. Employees must be physically visible inside it. Furniture and equipment must be individually identifiable. The office must visibly change as the company grows.
+
+Preserve the simulation logic, but substantially improve the art, environment composition, lighting, object detail, camera perspective, animations and visual polish.
+
+Do not declare the task finished until the actual game environment looks like a professionally produced isometric management simulation rather than an admin dashboard.
+
+My one caution: a complete game of this scope is larger than what any single generation pass can reliably finish. This prompt gives AI Studio the full specification and asks it to build the complete core experience, but expect to make further passes for the competitor intelligence, hundreds of assets and advanced simulations.
+
+The biggest thing: don't sacrifice the art to squeeze in more menus. A convincing game world comes first.

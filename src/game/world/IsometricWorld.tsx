@@ -16,11 +16,17 @@ import {
   ZoomOut,
   Maximize2,
   Cpu,
-  Building,
   Sparkles,
   Coffee,
-  Terminal,
 } from 'lucide-react';
+
+export interface FloatingWorldPopup {
+  id: string;
+  label: string;
+  color: 'emerald' | 'indigo' | 'amber' | 'cyan';
+  x: number;
+  y: number;
+}
 
 interface IsometricWorldProps {
   gameState: GameState;
@@ -32,6 +38,8 @@ interface IsometricWorldProps {
   onOpenEmployees: () => void;
   onOrderCoffeeBoost?: () => void;
   onOpenSandbox?: () => void;
+  onOpenCrabMissions?: () => void;
+  confettiTrigger?: number;
 }
 
 const SPEECH_BUBBLES = [
@@ -56,12 +64,25 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
   onOpenProducts,
   onOpenEmployees,
   onOrderCoffeeBoost,
-  onOpenSandbox,
+  confettiTrigger = 0,
 }) => {
   const [zoom, setZoom] = useState<number>(1.0);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [activeRoomView, setActiveRoomView] = useState<RoomViewMode>('primary');
   const [currentBubble, setCurrentBubble] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [floatingPopups, setFloatingPopups] = useState<FloatingWorldPopup[]>([]);
+  const [confettiPieces, setConfettiPieces] = useState<Array<{ id: string; left: number; color: string; dx: number; delay: number }>>([]);
+  const prevMetricsRef = useRef<{
+    cash: number;
+    researchCount: number;
+    modelCount: number;
+    subs: number;
+  }>({
+    cash: gameState.cash,
+    researchCount: gameState.unlockedResearchIds.length,
+    modelCount: gameState.trainedModels.length,
+    subs: gameState.products.reduce((s, p) => s + (p.activeSubscribers || 0), 0),
+  });
   const bubbleTimerRef = useRef<number | null>(null);
   const dragRef = useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number }>({
     active: false,
@@ -78,8 +99,8 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
     const interval = setInterval(() => {
       if (Math.random() < 0.65) {
         const text = SPEECH_BUBBLES[Math.floor(Math.random() * SPEECH_BUBBLES.length)];
-        const rx = 32 + Math.random() * 36;
-        const ry = 38 + Math.random() * 24;
+        const rx = 34 + Math.random() * 32;
+        const ry = 36 + Math.random() * 22;
         setCurrentBubble({ text, x: rx, y: ry });
         if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
         bubbleTimerRef.current = window.setTimeout(() => setCurrentBubble(null), 3800);
@@ -91,41 +112,80 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
     };
   }, [gameState.isPaused, gameState.speed]);
 
-  let currentBg = ENVIRONMENT_ASSETS.founderRoom;
-  let roomTitle = "2019 Solo Founder's Rented Room";
+  // Spawn rising feedback popups when meaningful simulation milestones tick
+  const pushPopup = (label: string, color: FloatingWorldPopup['color']) => {
+    const id = `pop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const x = 32 + Math.random() * 36;
+    const y = 36 + Math.random() * 18;
+    setFloatingPopups((prev) => [...prev.slice(-4), { id, label, color, x, y }]);
+    window.setTimeout(() => {
+      setFloatingPopups((prev) => prev.filter((p) => p.id !== id));
+    }, 2400);
+  };
 
-  if (gameState.officeTier === 1) {
-    currentBg = ENVIRONMENT_ASSETS.founderRoom;
-    roomTitle = "Solo Founder's Studio";
-  } else if (gameState.officeTier === 2) {
-    currentBg = ENVIRONMENT_ASSETS.startupOffice;
-    roomTitle = 'Downtown Startup Office';
-  } else if (gameState.officeTier === 3) {
-    if (activeRoomView === 'lab') {
-      currentBg = ENVIRONMENT_ASSETS.researchLab;
-      roomTitle = 'AI Research Laboratory';
-    } else {
-      currentBg = ENVIRONMENT_ASSETS.startupOffice;
-      roomTitle = 'Engineering & Dev Suite';
+  useEffect(() => {
+    const prev = prevMetricsRef.current;
+    const subs = gameState.products.reduce((s, p) => s + (p.activeSubscribers || 0), 0);
+    const cashDiff = gameState.cash - prev.cash;
+
+    if (gameState.unlockedResearchIds.length > prev.researchCount) {
+      pushPopup('Paper Published', 'cyan');
+    } else if (gameState.trainedModels.length > prev.modelCount) {
+      pushPopup('Model Trained', 'indigo');
+    } else if (!gameState.infiniteCash && cashDiff >= 5000) {
+      const kLabel = cashDiff >= 1_000_000 ? `+$${(cashDiff / 1_000_000).toFixed(1)}M` : `+$${Math.round(cashDiff / 1000)}k`;
+      pushPopup(kLabel, 'emerald');
+    } else if (subs - prev.subs >= 100) {
+      pushPopup(`+${(subs - prev.subs).toLocaleString()} subs`, 'amber');
     }
-  } else if (gameState.officeTier === 4) {
-    if (activeRoomView === 'datacenter') {
-      currentBg = ENVIRONMENT_ASSETS.datacenter;
-      roomTitle = 'GPU Supercluster Data Center';
-    } else if (activeRoomView === 'lab') {
-      currentBg = ENVIRONMENT_ASSETS.researchLab;
-      roomTitle = 'Frontier Research Laboratory';
-    } else {
-      currentBg = ENVIRONMENT_ASSETS.executiveSuite;
-      roomTitle = 'Executive Suite & Boardroom';
-    }
-  } else if (gameState.officeTier >= 5) {
-    if (activeRoomView === 'datacenter') {
-      currentBg = ENVIRONMENT_ASSETS.datacenter;
-      roomTitle = 'Orbital AI Supercluster';
-    } else if (activeRoomView === 'lab') {
-      currentBg = ENVIRONMENT_ASSETS.researchLab;
-      roomTitle = 'Frontier Intelligence Wing';
+
+    prevMetricsRef.current = {
+      cash: gameState.cash,
+      researchCount: gameState.unlockedResearchIds.length,
+      modelCount: gameState.trainedModels.length,
+      subs,
+    };
+  }, [gameState.cash, gameState.unlockedResearchIds.length, gameState.trainedModels.length, gameState.products, gameState.infiniteCash]);
+
+  // Confetti burst on launch / major win
+  useEffect(() => {
+    if (!confettiTrigger) return;
+    const palette = ['#6366f1', '#10b981', '#f59e0b', '#38bdf8', '#f472b6', '#f8fafc'];
+    const batch = Array.from({ length: 24 }, (_, idx) => ({
+      id: `cf_${confettiTrigger}_${idx}`,
+      left: 18 + Math.random() * 64,
+      color: palette[idx % palette.length],
+      dx: Math.round((Math.random() - 0.5) * 140),
+      delay: +(Math.random() * 0.25).toFixed(2),
+    }));
+    setConfettiPieces(batch);
+    const timer = window.setTimeout(() => setConfettiPieces([]), 2500);
+    return () => window.clearTimeout(timer);
+  }, [confettiTrigger]);
+
+  // Determine active backdrop based on room view + office tier
+  let currentBg = ENVIRONMENT_ASSETS.offices[1];
+  let roomTitle = "Founder's Bedroom";
+
+  if (activeRoomView === 'lab') {
+    currentBg = ENVIRONMENT_ASSETS.researchLab;
+    roomTitle = 'AI Research & Training Lab';
+  } else if (activeRoomView === 'datacenter') {
+    currentBg = ENVIRONMENT_ASSETS.datacenter;
+    roomTitle = 'GPU Supercomputing Cluster';
+  } else {
+    if (gameState.officeTier === 1) {
+      currentBg = ENVIRONMENT_ASSETS.offices[1];
+      roomTitle = "Solo Founder's Room";
+    } else if (gameState.officeTier === 2) {
+      currentBg = ENVIRONMENT_ASSETS.offices[2];
+      roomTitle = 'Incubator Garage Studio';
+    } else if (gameState.officeTier === 3) {
+      currentBg = ENVIRONMENT_ASSETS.offices[3];
+      roomTitle = 'Silicon Valley AI Loft';
+    } else if (gameState.officeTier === 4) {
+      currentBg = ENVIRONMENT_ASSETS.offices[4];
+      roomTitle = 'High-Rise AI Headquarters';
     } else {
       currentBg = ENVIRONMENT_ASSETS.offices[5];
       roomTitle = 'Global AI Frontier Tower';
@@ -206,9 +266,15 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
   const coffeeDays = gameState.coffeeBoostDaysRemaining || 0;
   const canAffordCoffee = gameState.infiniteCash || gameState.cash >= 150;
 
+  // Minimalist glass hotspot dot class
+  const hotspotDotCls =
+    'w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#041421]/65 hover:bg-[#08253a]/90 backdrop-blur-md border border-white/25 hover:border-cyan-300/70 text-white shadow-[0_6px_18px_rgba(0,0,0,0.45)] flex items-center justify-center transition-all group-hover:scale-110';
+  const hotspotLabelCls =
+    'mt-1 px-2 py-0.5 rounded-full bg-[#041421]/75 backdrop-blur-md text-[9px] sm:text-[10px] font-medium text-slate-200 border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none';
+
   return (
     <div
-      className="relative w-full h-full overflow-hidden bg-slate-950 flex items-center justify-center select-none touch-none"
+      className="relative w-full h-full overflow-hidden stage-ocean-bg flex items-center justify-center select-none touch-none px-4 sm:px-10 py-14 sm:py-16"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -216,10 +282,20 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
       onPointerLeave={onPointerUp}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
+      onDoubleClick={handleResetView}
     >
-      {/* Aspect-locked 2.5D Isometric Stage so hotspots ALWAYS sit over the right desk/object */}
+      {/* Subtle studio ambient floor halo behind floating isometric diorama */}
       <div
-        className="relative w-full max-w-[1440px] aspect-[16/10] sm:aspect-[16/10] transition-transform duration-150 ease-out flex items-center justify-center"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(52% 46% at 50% 50%, rgba(56, 189, 248, 0.14) 0%, rgba(14, 116, 144, 0.06) 52%, transparent 78%)',
+        }}
+      />
+
+      {/* Floating Minimalist 2.5D Isometric Diorama */}
+      <div
+        className="relative w-full max-w-[min(88vw,980px)] max-h-[calc(100dvh-116px)] aspect-[16/10] transition-transform duration-150 ease-out flex items-center justify-center rounded-2xl overflow-hidden shadow-[0_32px_72px_rgba(2,10,18,0.8)] ring-1 ring-white/15"
         style={{
           transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
           transformOrigin: 'center center',
@@ -229,13 +305,85 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
           src={currentBg}
           alt={roomTitle}
           draggable={false}
-          className="w-full h-full object-cover rounded-none sm:rounded-xl pointer-events-none"
+          className="w-full h-full object-cover pointer-events-none"
         />
 
-        {/* Ambient atmospheric vignette */}
-        <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-slate-950/40 via-transparent to-slate-950/20" />
+        {/* Whisper-subtle depth vignette around stage frame */}
+        <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#041421]/35 via-transparent to-[#041421]/15" />
 
-        {/* Dynamic Training Status Pill (calm, readable on mobile & desktop) */}
+        {/* Subtle compute glow wash while model training is active */}
+        {gameState.activeTrainingJob && (
+          <div
+            className="absolute inset-0 pointer-events-none transition-opacity duration-700"
+            style={{
+              background:
+                'radial-gradient(48% 40% at 44% 46%, rgba(99, 102, 241, 0.18) 0%, rgba(56, 189, 248, 0.06) 48%, transparent 78%)',
+            }}
+          />
+        )}
+
+        {/* Rising Espresso Steam Wisps while Coffee Boost is active */}
+        {coffeeDays > 0 && (
+          <div className="absolute pointer-events-none z-10" style={{ top: '54%', left: '54%' }}>
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className="motion-safe-anim absolute w-2 h-2 rounded-full bg-amber-100/45 blur-[1px]"
+                style={{
+                  left: `${i * 7}px`,
+                  animation: `steamRise 2.4s ease-out ${i * 0.7}s infinite`,
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Rising Floating Feedback Popups */}
+        {floatingPopups.map((pop) => {
+          const colorCls =
+            pop.color === 'emerald'
+              ? 'text-emerald-300'
+              : pop.color === 'indigo'
+              ? 'text-indigo-200'
+              : pop.color === 'amber'
+              ? 'text-amber-300'
+              : 'text-cyan-300';
+          return (
+            <div
+              key={pop.id}
+              className={`absolute z-30 pointer-events-none font-mono text-[11px] sm:text-xs font-bold tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] motion-safe-anim ${colorCls}`}
+              style={{
+                left: `${pop.x}%`,
+                top: `${pop.y}%`,
+                animation: 'floatPopupRise 2.35s cubic-bezier(0.16,1,0.3,1) forwards',
+              }}
+            >
+              {pop.label}
+            </div>
+          );
+        })}
+
+        {/* Celebratory Confetti Burst */}
+        {confettiPieces.length > 0 && (
+          <div className="absolute inset-0 pointer-events-none overflow-hidden z-30">
+            {confettiPieces.map((c) => (
+              <span
+                key={c.id}
+                className="motion-safe-anim absolute top-0 w-2 h-2.5 rounded-[1px]"
+                style={
+                  {
+                    left: `${c.left}%`,
+                    backgroundColor: c.color,
+                    '--cf-dx': `${c.dx}px`,
+                    animation: `confettiFall 2.1s cubic-bezier(0.22,1,0.36,1) ${c.delay}s forwards`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Sleek Active Training Glass Pill */}
         {gameState.activeTrainingJob && (
           <button
             type="button"
@@ -244,21 +392,36 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
               soundManager.playClick();
               onOpenModelEditor();
             }}
-            className="absolute z-20 flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-indigo-950/95 border border-indigo-400/70 shadow-lg text-[10px] sm:text-xs font-mono cursor-pointer hover:bg-indigo-900/95 transition-colors whitespace-nowrap"
-            style={{ top: '20%', left: '50%', transform: 'translate(-50%, -50%)' }}
+            className="absolute z-20 flex items-center gap-2 px-3 py-1 rounded-full bg-[#041421]/75 backdrop-blur-md border border-white/20 shadow-lg text-[10px] sm:text-xs font-mono cursor-pointer hover:bg-[#062238]/90 transition-colors whitespace-nowrap"
+            style={{ top: '10%', left: '50%', transform: 'translate(-50%, -50%)' }}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0" />
-            <span className="text-indigo-100 font-semibold max-w-[120px] sm:max-w-none truncate">
+            {gameState.activeTrainingJob.pipeline && (
+              <span className={`font-semibold ${gameState.activeTrainingJob.pipeline.activeSpike ? 'text-rose-300' : 'text-cyan-300'}`}>
+                {gameState.activeTrainingJob.pipeline.activeSpike
+                  ? 'SPIKE'
+                  : gameState.activeTrainingJob.pipeline.currentPhase === 'data_tokenization'
+                  ? 'DATA'
+                  : gameState.activeTrainingJob.pipeline.currentPhase === 'pretraining'
+                  ? 'PRETRAIN'
+                  : gameState.activeTrainingJob.pipeline.currentPhase === 'sft'
+                  ? 'SFT'
+                  : gameState.activeTrainingJob.pipeline.currentPhase === 'alignment'
+                  ? gameState.activeTrainingJob.pipeline.config.alignment.method.toUpperCase()
+                  : 'EVAL'}
+              </span>
+            )}
+            <span className="text-white font-semibold max-w-[120px] sm:max-w-none truncate">
               {gameState.activeTrainingJob.modelName}
             </span>
             <span className="text-amber-300 font-bold">L:{gameState.activeTrainingJob.currentLoss}</span>
             <span className="text-slate-300 hidden sm:inline">
-              ({gameState.activeTrainingJob.daysCompleted}/{gameState.activeTrainingJob.totalDays}d)
+              ({Math.min(gameState.activeTrainingJob.totalDays, Math.round(gameState.activeTrainingJob.daysCompleted))}/{gameState.activeTrainingJob.totalDays}d)
             </span>
           </button>
         )}
 
-        {/* Floating Speech Bubbles from Team */}
+        {/* Minimal Floating Speech Bubble */}
         {currentBubble && (
           <div
             className="absolute z-20 transition-all duration-300 pointer-events-none max-w-[180px] sm:max-w-none"
@@ -268,15 +431,14 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
               transform: 'translate(-50%, -100%)',
             }}
           >
-            <div className="px-2.5 py-1 rounded-xl bg-slate-900/95 border border-slate-700 shadow-xl text-[10px] sm:text-xs font-medium text-slate-100 flex items-center gap-1.5">
-              <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
+            <div className="px-2.5 py-1 rounded-full bg-[#041421]/80 backdrop-blur-md border border-white/15 shadow-xl text-[10px] sm:text-xs font-medium text-slate-100 flex items-center gap-1.5">
+              <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
               <span className="truncate sm:whitespace-normal">{currentBubble.text}</span>
             </div>
-            <div className="w-2 h-2 bg-slate-900 border-r border-b border-slate-700 rotate-45 mx-auto -mt-1" />
           </div>
         )}
 
-        {/* Tier 1 Hotspots (spaced cleanly with zero overlap on phone & desktop!) */}
+        {/* Tier 1 Minimal Hotspots */}
         {gameState.officeTier === 1 && (
           <>
             <button
@@ -286,16 +448,15 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 onOpenModelEditor();
               }}
-              title="Dev Laptop: Train AI Model"
-              className="group absolute z-10 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform"
+              title="Model Lab"
+              aria-label="Model Lab"
+              className="group absolute z-10 flex flex-col items-center cursor-pointer"
               style={{ top: '46%', left: '42%', transform: 'translate(-50%, -50%)' }}
             >
-              <div className="p-2 sm:p-2.5 rounded-full bg-indigo-600/95 hover:bg-indigo-500 text-white shadow-lg border border-indigo-300/70 ring-2 ring-indigo-500/25">
-                <Laptop className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className={hotspotDotCls}>
+                <Laptop className="w-4 h-4" />
               </div>
-              <span className="mt-1 px-2 py-0.5 rounded bg-slate-900/95 text-[10px] sm:text-[11px] font-semibold text-indigo-200 border border-indigo-500/40 shadow whitespace-nowrap">
-                Model Lab
-              </span>
+              <span className={hotspotLabelCls}>Model Lab</span>
             </button>
 
             <button
@@ -305,17 +466,16 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 onOpenSmartphone();
               }}
-              title="Founder Smartphone (Freelance, News, Banking)"
-              className="group absolute z-10 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform"
+              title="Phone"
+              aria-label="Phone"
+              className="group absolute z-10 flex flex-col items-center cursor-pointer"
               style={{ top: '62%', left: '70%', transform: 'translate(-50%, -50%)' }}
             >
-              <div className="relative p-2 sm:p-2.5 rounded-full bg-emerald-600/95 hover:bg-emerald-500 text-white shadow-lg border border-emerald-300/70 ring-4 ring-emerald-500/20">
-                <Smartphone className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-slate-900" />
+              <div className={`${hotspotDotCls} relative`}>
+                <Smartphone className="w-4 h-4" />
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-emerald-400 rounded-full ring-2 ring-[#041421]" />
               </div>
-              <span className="mt-1 px-2 py-0.5 rounded bg-slate-900/95 text-[10px] sm:text-[11px] font-semibold text-emerald-200 border border-emerald-500/40 shadow whitespace-nowrap">
-                Phone
-              </span>
+              <span className={hotspotLabelCls}>Phone</span>
             </button>
 
             <button
@@ -325,21 +485,20 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 onOpenResearch();
               }}
-              title="Textbooks & Papers: ML Research"
-              className="group absolute z-10 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform"
-              style={{ top: '26%', left: '72%', transform: 'translate(-50%, -50%)' }}
+              title="Research"
+              aria-label="Research"
+              className="group absolute z-10 flex flex-col items-center cursor-pointer"
+              style={{ top: '28%', left: '72%', transform: 'translate(-50%, -50%)' }}
             >
-              <div className="p-2 sm:p-2.5 rounded-full bg-purple-600/95 hover:bg-purple-500 text-white shadow-lg border border-purple-300/70">
-                <FlaskConical className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className={hotspotDotCls}>
+                <FlaskConical className="w-4 h-4" />
               </div>
-              <span className="mt-1 px-2 py-0.5 rounded bg-slate-900/95 text-[10px] sm:text-[11px] font-semibold text-purple-200 border border-purple-500/40 shadow whitespace-nowrap">
-                Research
-              </span>
+              <span className={hotspotLabelCls}>Research</span>
             </button>
           </>
         )}
 
-        {/* Tier 2+ Multi-Desk Office Hotspots */}
+        {/* Tier 2+ Clean Seated Employees & Minimal Glass Hotspots */}
         {gameState.officeTier > 1 && (
           <>
             <button
@@ -349,19 +508,18 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 onOpenResearch();
               }}
-              title="Research Lab & Tech Tree"
-              className="group absolute z-10 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform"
+              title="Research"
+              aria-label="Research"
+              className="group absolute z-10 flex flex-col items-center cursor-pointer"
               style={{ top: '28%', left: '72%', transform: 'translate(-50%, -50%)' }}
             >
-              <div className="p-2 sm:p-2.5 rounded-full bg-purple-600/95 hover:bg-purple-500 text-white shadow-lg border border-purple-300/70">
-                <FlaskConical className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className={hotspotDotCls}>
+                <FlaskConical className="w-4 h-4" />
               </div>
-              <span className="mt-1 px-2 py-0.5 rounded bg-slate-900/95 text-[10px] sm:text-[11px] font-semibold text-purple-200 border border-purple-500/40 shadow whitespace-nowrap">
-                Research
-              </span>
+              <span className={hotspotLabelCls}>Research</span>
             </button>
 
-            {/* Seated employees (hidden on tiny portrait widths if > 4 to avoid clutter) */}
+            {/* Seated employees — clean minimal portrait disc + quiet micro name tag */}
             {gameState.employees.slice(0, 8).map((emp, idx) => {
               const DESK_SLOTS = [
                 { left: '34%', top: '56%' },
@@ -384,26 +542,19 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                     onOpenEmployees();
                   }}
                   title={`${emp.name} (${meta?.title || emp.role}) — ${emp.currentTaskLabel || meta?.autoAction || 'Working'} · Prod ${emp.productivity}%`}
-                  className={`absolute z-10 flex-col items-center cursor-pointer hover:scale-105 transition-transform ${idx >= 4 ? 'hidden sm:flex' : 'flex'}`}
+                  className={`group absolute z-10 flex-col items-center cursor-pointer hover:scale-105 transition-transform ${idx >= 4 ? 'hidden sm:flex' : 'flex'}`}
                   style={{
                     left: slot.left,
                     top: slot.top,
                     transform: 'translate(-50%, -50%)',
                   }}
                 >
-                  <div className="mb-0.5 px-1.5 py-0.5 rounded bg-slate-950/95 border border-slate-700/80 text-[8px] sm:text-[9px] font-semibold text-slate-100 flex items-center gap-1 whitespace-nowrap shadow">
-                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta?.dotColor || 'bg-emerald-400'}`} />
-                    <span>{emp.name.split(' ')[0]}</span>
-                    <span className="hidden md:inline text-[8px] font-mono text-slate-400">
-                      · {meta?.shortLabel || emp.role}
-                    </span>
+                  <div className="relative rounded-full ring-1 ring-white/25 shadow-lg">
+                    <AvatarGenerator seed={emp.avatarSeed || (idx + 1) * 313} size={26} />
+                    <span className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#041421] ${meta?.dotColor || 'bg-emerald-400'}`} />
                   </div>
-                  <div className="relative">
-                    <AvatarGenerator seed={emp.avatarSeed || (idx + 1) * 313} size={30} />
-                    <span className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-950 ${meta?.dotColor || 'bg-emerald-400'}`} />
-                  </div>
-                  <span className="mt-0.5 px-1 py-px rounded bg-slate-950/90 border border-slate-800 text-[7px] sm:text-[8px] font-mono text-amber-300/95 whitespace-nowrap shadow max-w-[92px] truncate">
-                    {emp.currentTaskLabel || meta?.autoAction}
+                  <span className="mt-0.5 px-1.5 py-px rounded-full bg-[#041421]/70 backdrop-blur-sm border border-white/10 text-[8px] font-medium text-slate-200 whitespace-nowrap">
+                    {emp.name.split(' ')[0]}
                   </span>
                 </div>
               );
@@ -416,16 +567,15 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 onOpenEmployees();
               }}
-              title="Team Workstations"
-              className="group absolute z-20 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform"
-              style={{ top: '84%', left: '50%', transform: 'translate(-50%, -50%)' }}
+              title={`Team (${gameState.employees.length})`}
+              aria-label={`Team (${gameState.employees.length})`}
+              className="group absolute z-20 flex flex-col items-center cursor-pointer"
+              style={{ top: '86%', left: '50%', transform: 'translate(-50%, -50%)' }}
             >
-              <div className="p-2 sm:p-2.5 rounded-full bg-cyan-600/95 hover:bg-cyan-500 text-white shadow-lg border border-cyan-300/70">
-                <Users className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className={hotspotDotCls}>
+                <Users className="w-4 h-4" />
               </div>
-              <span className="mt-1 px-2 py-0.5 rounded bg-slate-900/95 text-[10px] sm:text-[11px] font-semibold text-cyan-200 border border-cyan-500/40 shadow whitespace-nowrap">
-                Team ({gameState.employees.length})
-              </span>
+              <span className={hotspotLabelCls}>Team ({gameState.employees.length})</span>
             </button>
 
             <button
@@ -435,16 +585,15 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 onOpenModelEditor();
               }}
-              title="Model Studio & Training"
-              className="group absolute z-10 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform"
+              title="Model Lab"
+              aria-label="Model Lab"
+              className="group absolute z-10 flex flex-col items-center cursor-pointer"
               style={{ top: '42%', left: '26%', transform: 'translate(-50%, -50%)' }}
             >
-              <div className="p-2 sm:p-2.5 rounded-full bg-indigo-600/95 hover:bg-indigo-500 text-white shadow-lg border border-indigo-300/70">
-                <Cpu className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className={hotspotDotCls}>
+                <Cpu className="w-4 h-4" />
               </div>
-              <span className="mt-1 px-2 py-0.5 rounded bg-slate-900/95 text-[10px] sm:text-[11px] font-semibold text-indigo-200 border border-indigo-500/40 shadow whitespace-nowrap">
-                Model Lab
-              </span>
+              <span className={hotspotLabelCls}>Model Lab</span>
             </button>
 
             <button
@@ -454,16 +603,15 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 onOpenInfrastructure();
               }}
-              title="GPU Infrastructure & Compute"
-              className="group absolute z-10 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform"
+              title="GPUs"
+              aria-label="GPUs"
+              className="group absolute z-10 flex flex-col items-center cursor-pointer"
               style={{ top: '34%', left: '14%', transform: 'translate(-50%, -50%)' }}
             >
-              <div className="p-2 sm:p-2.5 rounded-full bg-emerald-600/95 hover:bg-emerald-500 text-white shadow-lg border border-emerald-300/70">
-                <Server className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className={hotspotDotCls}>
+                <Server className="w-4 h-4" />
               </div>
-              <span className="mt-1 px-2 py-0.5 rounded bg-slate-900/95 text-[10px] sm:text-[11px] font-semibold text-emerald-200 border border-emerald-500/40 shadow whitespace-nowrap">
-                GPUs
-              </span>
+              <span className={hotspotLabelCls}>GPUs</span>
             </button>
 
             <button
@@ -473,41 +621,31 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 onOpenProducts();
               }}
-              title="Commercial Products"
-              className="group absolute z-10 flex flex-col items-center cursor-pointer hover:scale-105 transition-transform"
+              title={`Apps (${gameState.products.length})`}
+              aria-label={`Apps (${gameState.products.length})`}
+              className="group absolute z-10 flex flex-col items-center cursor-pointer"
               style={{ top: '62%', left: '80%', transform: 'translate(-50%, -50%)' }}
             >
-              <div className="p-2 sm:p-2.5 rounded-full bg-amber-600/95 hover:bg-amber-500 text-white shadow-lg border border-amber-300/70">
-                <Briefcase className="w-4 h-4 sm:w-5 sm:h-5" />
+              <div className={hotspotDotCls}>
+                <Briefcase className="w-4 h-4" />
               </div>
-              <span className="mt-1 px-2 py-0.5 rounded bg-slate-900/95 text-[10px] sm:text-[11px] font-semibold text-amber-200 border border-amber-500/40 shadow whitespace-nowrap">
-                Apps ({gameState.products.length})
-              </span>
+              <span className={hotspotLabelCls}>Apps ({gameState.products.length})</span>
             </button>
           </>
         )}
       </div>
 
-      {/* Room Badge (top-left of canvas, safely below TopHUD) */}
-      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/80 shadow-md max-w-[60vw]">
-        <Building className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-        <span className="text-[11px] sm:text-xs font-semibold text-slate-200 truncate">{roomTitle}</span>
-        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">
-          T{gameState.officeTier}
-        </span>
-      </div>
-
-      {/* Multi-Room Switcher for Tier 3+ */}
+      {/* Discreet Multi-Room Switcher for Tier 3+ (Top-Right Edge, translucent) */}
       {gameState.officeTier >= 3 && (
-        <div className="absolute top-12 left-3 sm:top-4 sm:left-auto sm:right-4 z-20 flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80 shadow-lg">
+        <div className="absolute top-14 sm:top-16 right-3 sm:right-5 z-20 flex items-center gap-0.5 p-0.5 rounded-full bg-[#041421]/50 backdrop-blur-md border border-white/15 shadow-lg">
           <button
             type="button"
             onClick={() => {
               soundManager.playClick();
               setActiveRoomView('primary');
             }}
-            className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-medium transition-colors cursor-pointer ${
-              activeRoomView === 'primary' ? 'bg-cyan-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+            className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
+              activeRoomView === 'primary' ? 'bg-white/20 text-white' : 'text-slate-300/75 hover:text-white'
             }`}
           >
             HQ
@@ -518,8 +656,8 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
               soundManager.playClick();
               setActiveRoomView('lab');
             }}
-            className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-medium transition-colors cursor-pointer ${
-              activeRoomView === 'lab' ? 'bg-purple-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+            className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
+              activeRoomView === 'lab' ? 'bg-white/20 text-white' : 'text-slate-300/75 hover:text-white'
             }`}
           >
             Lab
@@ -531,8 +669,8 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
                 soundManager.playClick();
                 setActiveRoomView('datacenter');
               }}
-              className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-medium transition-colors cursor-pointer ${
-                activeRoomView === 'datacenter' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'
+              className={`px-2.5 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer ${
+                activeRoomView === 'datacenter' ? 'bg-white/20 text-white' : 'text-slate-300/75 hover:text-white'
               }`}
             >
               GPUs
@@ -541,8 +679,8 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
         </div>
       )}
 
-      {/* Quick Actions Bottom-Left: Espresso + AI Agent Sandbox (when unlocked) */}
-      <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 z-20 flex items-center gap-2">
+      {/* Discreet Espresso Boost + Camera Controls tucked cleanly in bottom-right */}
+      <div className="hidden sm:flex absolute bottom-16 right-4 z-20 items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
         {onOrderCoffeeBoost && (
           <button
             type="button"
@@ -550,72 +688,52 @@ export const IsometricWorld: React.FC<IsometricWorldProps> = ({
             onClick={() => {
               triggerHaptic('medium');
               onOrderCoffeeBoost();
-              setCurrentBubble({ text: 'Fresh espresso arrived! +12% team focus ☕', x: 50, y: 42 });
+              setCurrentBubble({ text: 'Fresh espresso arrived! +12% focus ☕', x: 50, y: 40 });
               if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
               bubbleTimerRef.current = window.setTimeout(() => setCurrentBubble(null), 3500);
             }}
-            title={coffeeDays > 0 ? `Team energized for ${coffeeDays} more days` : 'Order artisan espresso for +12% output (10 days) · $150'}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-[11px] font-semibold shadow-lg transition-all ${
+            title={coffeeDays > 0 ? `Energized (${coffeeDays}d)` : 'Order Espresso ($150) for +12% team focus'}
+            aria-label={coffeeDays > 0 ? `Energized (${coffeeDays}d)` : 'Espresso ($150)'}
+            className={`w-8 h-8 rounded-full flex items-center justify-center border backdrop-blur-md transition-colors ${
               coffeeDays > 0
-                ? 'bg-amber-950/90 border-amber-500/60 text-amber-300 cursor-default'
+                ? 'bg-amber-500/25 border-amber-300/50 text-amber-200 cursor-default'
                 : canAffordCoffee
-                ? 'bg-slate-900/95 hover:bg-amber-950/90 border-slate-700 hover:border-amber-500/60 text-amber-200 cursor-pointer'
-                : 'bg-slate-900/70 border-slate-800 text-slate-500 cursor-not-allowed'
+                ? 'bg-[#041421]/60 border-white/15 text-amber-200 hover:bg-[#062238]/80 cursor-pointer'
+                : 'bg-[#041421]/40 border-white/10 text-slate-500 cursor-not-allowed'
             }`}
           >
-            <Coffee className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span>{coffeeDays > 0 ? `Energized (${coffeeDays}d)` : 'Espresso ($150)'}</span>
+            <Coffee className="w-3.5 h-3.5" />
           </button>
         )}
-
-        {onOpenSandbox && gameState.trainedModels.some((m) => m.hasAgentHarness) && (
+        <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-[#041421]/60 backdrop-blur-md border border-white/15">
           <button
             type="button"
-            onClick={() => {
-              triggerHaptic('medium');
-              soundManager.playClick();
-              onOpenSandbox();
-            }}
-            title="Test your AI Agent inside the isolated OS Sandbox!"
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-orange-400/70 bg-gradient-to-r from-orange-600/90 to-amber-600/90 hover:from-orange-500 hover:to-amber-500 text-white text-[11px] font-bold shadow-lg cursor-pointer transition-all"
+            onClick={() => handleZoom(0.2)}
+            title="Zoom In"
+            aria-label="Zoom In"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-200 hover:bg-white/10 cursor-pointer"
           >
-            <Terminal className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Agent Sandbox</span>
-            <span className="sm:hidden">Sandbox</span>
+            <ZoomIn className="w-3.5 h-3.5" />
           </button>
-        )}
-      </div>
-
-      {/* Camera Zoom & Reset Floating Bar */}
-      <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-0.5 sm:gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80 shadow-lg">
-        <button
-          type="button"
-          onClick={() => handleZoom(0.2)}
-          title="Zoom In"
-          aria-label="Zoom In"
-          className="p-2 sm:p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
-        >
-          <ZoomIn className="w-4 h-4" />
-        </button>
-        <span className="text-[11px] font-mono px-1 text-slate-400 min-w-[36px] text-center">{Math.round(zoom * 100)}%</span>
-        <button
-          type="button"
-          onClick={() => handleZoom(-0.2)}
-          title="Zoom Out"
-          aria-label="Zoom Out"
-          className="p-2 sm:p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
-        >
-          <ZoomOut className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={handleResetView}
-          title="Reset View"
-          aria-label="Reset View"
-          className="p-2 sm:p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
-        >
-          <Maximize2 className="w-4 h-4" />
-        </button>
+          <button
+            type="button"
+            onClick={() => handleZoom(-0.2)}
+            title="Zoom Out"
+            aria-label="Zoom Out"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-200 hover:bg-white/10 cursor-pointer"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleResetView}
+            title="Reset View"
+            aria-label="Reset View"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-200 hover:bg-white/10 cursor-pointer"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,20 +1,24 @@
 import React, { useState } from 'react';
-import { GameState } from '../simulation/types';
-import { calculateCompanyValuation, calculateMonthlyFinances } from '../simulation/rules';
+import { GameState, VcTermSheet } from '../simulation/types';
+import { calculateCompanyValuation, calculateMonthlyFinances, generateVcTermSheets } from '../simulation/rules';
 import { soundManager } from '../sound/audio';
+import vcBoardroomArt from '../../assets/images/vc_boardroom_scene_1798363720647.jpg';
 import {
   X,
   LineChart,
   TrendingUp,
   TrendingDown,
   Award,
+  CheckCircle2,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 
 interface FinanceModalProps {
   gameState: GameState;
   onClose: () => void;
   onUpdateMarketingSpend: (spend: number) => void;
-  onFundraise: (amount: number, equityPct: number, roundId: string) => void;
+  onFundraise: (amount: number, equityPct: number, roundId: string, perk?: { type: VcTermSheet['perkType']; value: number; investorName: string }) => void;
 }
 
 export const FinanceModal: React.FC<FinanceModalProps> = ({
@@ -28,15 +32,53 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
   const equityPct = gameState.founderEquityPercent ?? 100;
   const closedRounds = gameState.completedFundingRounds || [];
   const [marketingSlider, setMarketingSlider] = useState<number>(gameState.marketingMonthlySpend);
+  const [selectedRound, setSelectedRound] = useState<'seed' | 'series_a' | 'series_b' | 'series_c'>(() => {
+    if (!closedRounds.includes('seed')) return 'seed';
+    if (!closedRounds.includes('series_a')) return 'series_a';
+    if (!closedRounds.includes('series_b')) return 'series_b';
+    return 'series_c';
+  });
 
-  const seedClosed = closedRounds.includes('seed');
-  const seriesAClosed = closedRounds.includes('series_a');
-  const seriesBClosed = closedRounds.includes('series_b');
+  const roundEligibility: Record<'seed' | 'series_a' | 'series_b' | 'series_c', { label: string; req: string; unlocked: boolean; closed: boolean }> = {
+    seed: {
+      label: 'Seed',
+      req: 'Train 1 model & ≥15 rep',
+      unlocked: gameState.reputation >= 15 && gameState.milestones.firstModelTrained,
+      closed: closedRounds.includes('seed'),
+    },
+    series_a: {
+      label: 'Series A',
+      req: 'Launch 1 product & ≥35 rep',
+      unlocked: gameState.reputation >= 35 && gameState.milestones.firstProductLaunched,
+      closed: closedRounds.includes('series_a'),
+    },
+    series_b: {
+      label: 'Series B',
+      req: '$25k+/mo rev & ≥55 rep',
+      unlocked: gameState.reputation >= 55 && gameState.products.length >= 1 && fin.totalRevenue >= 25000,
+      closed: closedRounds.includes('series_b'),
+    },
+    series_c: {
+      label: 'Series C',
+      req: '$250k+/mo rev & ≥72 rep',
+      unlocked: gameState.reputation >= 72 && fin.totalRevenue >= 250000,
+      closed: closedRounds.includes('series_c'),
+    },
+  };
 
-  const canRaiseSeed = !seedClosed && gameState.reputation >= 15 && gameState.milestones.firstModelTrained;
-  const canRaiseSeriesA = !seriesAClosed && gameState.reputation >= 35 && gameState.milestones.firstProductLaunched;
-  const canRaiseSeriesB =
-    !seriesBClosed && gameState.reputation >= 55 && gameState.products.length >= 1 && fin.totalRevenue >= 25000;
+  const activeRoundMeta = roundEligibility[selectedRound];
+  const termSheets = generateVcTermSheets(gameState, selectedRound);
+  const pitchConfidence = Math.min(
+    99,
+    Math.max(
+      28,
+      Math.round(
+        gameState.reputation * 0.55 +
+          Math.min(30, gameState.trainedModels.length * 10) +
+          Math.min(18, gameState.products.length * 9)
+      )
+    )
+  );
 
   const formatShort = (v: number) => {
     if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
@@ -49,14 +91,21 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4">
       <div className="relative w-full max-w-5xl h-[92dvh] sm:h-[85vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
         {/* Header */}
-        <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+        <div className="relative h-20 sm:h-24 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between overflow-hidden shrink-0">
+          <img
+            src={vcBoardroomArt}
+            alt="Executive VC boardroom overlooking San Francisco at twilight"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#060912]/95 via-[#060912]/80 to-[#060912]/60" />
+          <div className="relative flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600/35 border border-emerald-400/50 flex items-center justify-center text-emerald-300 shrink-0 backdrop-blur-sm">
               <LineChart className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-slate-100 tracking-tight">Financial Treasury & P&L</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-base font-bold text-slate-100 tracking-tight drop-shadow">Financial Treasury & P&L</h2>
+              <p className="text-xs text-slate-200/90 drop-shadow">
                 Monitor income statements, burn rate, cash runway, and venture fundraising rounds
               </p>
             </div>
@@ -66,7 +115,8 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
               soundManager.playClick();
               onClose();
             }}
-            className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+            aria-label="Close Finance"
+            className="relative z-10 p-2 rounded-lg bg-black/45 hover:bg-black/70 border border-white/15 text-slate-200 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -226,100 +276,161 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
             />
           </div>
 
-          {/* Venture Capital Fundraising Rounds */}
-          <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
-            <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-amber-400" />
-              <span>Venture Capital Rounds</span>
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Seed Round */}
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="flex justify-between items-start gap-2">
-                  <div>
-                    <h4 className="text-sm font-bold text-white">Seed Venture Round</h4>
-                    <span className="text-xs text-slate-400">12% equity dilution</span>
-                  </div>
-                  <span className="text-sm font-mono font-bold text-emerald-400 shrink-0">+$150k</span>
-                </div>
-                <div className="text-[11px] text-slate-400">
-                  Req: Train 1 model &amp; &ge;15 reputation.
-                </div>
-                <button
-                  disabled={!canRaiseSeed}
-                  onClick={() => {
-                    onFundraise(150000, 12, 'seed');
-                  }}
-                  className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all ${
-                    seedClosed
-                      ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 cursor-default'
-                      : canRaiseSeed
-                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow'
-                      : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
-                  }`}
-                >
-                  {seedClosed ? 'Closed ✓' : 'Close Seed Round'}
-                </button>
+          {/* VC Pitch & Investor Term-Sheet Boardroom */}
+          <div className="obsidian-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-400" />
+                  <span>VC Pitch &amp; Term-Sheet Boardroom</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Compare competing investor term sheets balancing capital, dilution, and strategic perks.
+                </p>
               </div>
-
-              {/* Series A */}
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="flex justify-between items-start gap-2">
-                  <div>
-                    <h4 className="text-sm font-bold text-white">Series A Round</h4>
-                    <span className="text-xs text-slate-400">18% equity dilution</span>
-                  </div>
-                  <span className="text-sm font-mono font-bold text-cyan-400 shrink-0">+$1.5M</span>
-                </div>
-                <div className="text-[11px] text-slate-400">
-                  Req: Launch 1 product &amp; &ge;35 reputation.
-                </div>
-                <button
-                  disabled={!canRaiseSeriesA}
-                  onClick={() => {
-                    onFundraise(1500000, 18, 'series_a');
-                  }}
-                  className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all ${
-                    seriesAClosed
-                      ? 'bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 cursor-default'
-                      : canRaiseSeriesA
-                      ? 'bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer shadow'
-                      : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
-                  }`}
-                >
-                  {seriesAClosed ? 'Closed ✓' : 'Close Series A'}
-                </button>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {(['seed', 'series_a', 'series_b', 'series_c'] as const).map((rid) => {
+                  const meta = roundEligibility[rid];
+                  const active = selectedRound === rid;
+                  return (
+                    <button
+                      key={rid}
+                      type="button"
+                      onClick={() => {
+                        soundManager.playClick();
+                        setSelectedRound(rid);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer border transition-colors ${
+                        active
+                          ? 'bg-white text-[#08090d] border-white'
+                          : meta.closed
+                          ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                          : 'bg-white/[0.03] text-slate-400 border-white/[0.08] hover:text-white'
+                      }`}
+                    >
+                      {meta.label} {meta.closed ? '✓' : ''}
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
-              {/* Series B */}
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-                <div className="flex justify-between items-start gap-2">
-                  <div>
-                    <h4 className="text-sm font-bold text-white">Series B Growth</h4>
-                    <span className="text-xs text-slate-400">15% equity dilution</span>
-                  </div>
-                  <span className="text-sm font-mono font-bold text-purple-300 shrink-0">+$15M</span>
-                </div>
-                <div className="text-[11px] text-slate-400">
-                  Req: $25k+/mo rev &amp; &ge;55 reputation.
-                </div>
-                <button
-                  disabled={!canRaiseSeriesB}
-                  onClick={() => {
-                    onFundraise(15000000, 15, 'series_b');
-                  }}
-                  className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all ${
-                    seriesBClosed
-                      ? 'bg-purple-950/60 text-purple-300 border border-purple-500/40 cursor-default'
-                      : canRaiseSeriesB
-                      ? 'bg-purple-600 hover:bg-purple-500 text-white cursor-pointer shadow'
-                      : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
-                  }`}
-                >
-                  {seriesBClosed ? 'Closed ✓' : 'Close Series B'}
-                </button>
+            {/* Pitch Confidence Meter */}
+            <div className="obsidian-well rounded-xl px-4 py-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-300 font-medium flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                  Investor Pitch Confidence
+                </span>
+                <span className="font-mono font-bold text-indigo-300 tabular-nums">{pitchConfidence}%</span>
               </div>
+              <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 transition-all duration-500"
+                  style={{ width: `${pitchConfidence}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+                <span>Requirement ({activeRoundMeta.label}): {activeRoundMeta.req}</span>
+                <span className={activeRoundMeta.closed ? 'text-emerald-300' : activeRoundMeta.unlocked ? 'text-emerald-300' : 'text-amber-300'}>
+                  {activeRoundMeta.closed ? 'Round Closed' : activeRoundMeta.unlocked ? 'Term Sheets Ready' : 'Locked'}
+                </span>
+              </div>
+            </div>
+
+            {/* 3 Selectable Term Sheets */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {termSheets.map((sheet) => {
+                const canSign = !activeRoundMeta.closed && activeRoundMeta.unlocked;
+                const accentText =
+                  sheet.accent === 'emerald'
+                    ? 'text-emerald-300'
+                    : sheet.accent === 'amber'
+                    ? 'text-amber-300'
+                    : 'text-cyan-300';
+                const accentBorder =
+                  sheet.accent === 'emerald'
+                    ? 'hover:border-emerald-400/45'
+                    : sheet.accent === 'amber'
+                    ? 'hover:border-amber-400/45'
+                    : 'hover:border-cyan-400/45';
+
+                return (
+                  <div
+                    key={sheet.id}
+                    className={`rounded-xl p-4 bg-[#0b0e15] border border-white/[0.08] ${canSign ? accentBorder : ''} flex flex-col justify-between gap-3 transition-colors`}
+                  >
+                    <div className="space-y-2.5">
+                      <div>
+                        <div className={`text-[10px] font-mono uppercase tracking-wider ${accentText}`}>
+                          {sheet.archetype === 'founder_friendly'
+                            ? 'Founder Friendly'
+                            : sheet.archetype === 'blitzscale'
+                            ? 'Blitzscale Capital'
+                            : 'Strategic Partner'}
+                        </div>
+                        <h4 className="text-sm font-bold text-white mt-0.5">{sheet.investorName}</h4>
+                        <p className="text-[11px] text-slate-400">
+                          {sheet.partnerName} · {sheet.partnerTitle}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 py-2.5 border-y border-white/[0.07] font-mono text-xs tabular-nums">
+                        <div>
+                          <div className="text-[10px] text-slate-500">Capital</div>
+                          <div className={`font-bold ${accentText}`}>+{formatShort(sheet.cashAmount)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-500">Dilution</div>
+                          <div className="font-bold text-white">{sheet.equityPct}%</div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 text-[11px]">
+                        <div className="flex items-center gap-1.5 text-slate-300">
+                          <ShieldCheck className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                          <span>{sheet.boardControl}</span>
+                        </div>
+                        <div className={`font-mono text-[11px] ${accentText}`}>
+                          Perk: {sheet.perkLabel}
+                        </div>
+                        <p className="text-slate-400 leading-relaxed pt-0.5">{sheet.pitchNote}</p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!canSign}
+                      onClick={() => {
+                        soundManager.playSuccess();
+                        onFundraise(sheet.cashAmount, sheet.equityPct, sheet.roundId, {
+                          type: sheet.perkType,
+                          value: sheet.perkValue,
+                          investorName: sheet.investorName,
+                        });
+                      }}
+                      className={`min-h-[42px] w-full rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                        activeRoundMeta.closed
+                          ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 cursor-default'
+                          : canSign
+                          ? 'bg-white hover:bg-slate-200 text-[#08090d] cursor-pointer'
+                          : 'bg-white/[0.04] text-slate-500 border border-white/[0.06] cursor-not-allowed'
+                      }`}
+                    >
+                      {activeRoundMeta.closed ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Round Closed</span>
+                        </>
+                      ) : canSign ? (
+                        <span>Sign Term Sheet</span>
+                      ) : (
+                        <span>Meet Requirements</span>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

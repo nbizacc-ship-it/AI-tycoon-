@@ -40,7 +40,7 @@ interface SmartphoneModalProps {
   gameState: GameState;
   onClose: () => void;
   onAcceptContract: (contract: FreelanceContract) => void;
-  onSendChatMessage?: (contactId: string, text: string, replyText?: string, cash?: number, rep?: number) => void;
+  onSendChatMessage?: (contactId: string, text: string, replyText?: string, cash?: number, rep?: number, optionMsgId?: string) => void;
   onLikeReel?: (reelId: string) => void;
   onCommentReel?: (reelId: string, text: string) => void;
   onCreatePost?: (post: CompanyPost) => void;
@@ -123,8 +123,9 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
   const contacts = gameState.chatContacts || [];
   const activeContact = contacts.find((c) => c.id === activeContactId) || contacts[0] || null;
 
+  const persistedAnswered = gameState.answeredChatOptionIds || [];
   const handleSendOption = (msgId: string, option: any) => {
-    if (!activeContact) return;
+    if (!activeContact || persistedAnswered.includes(msgId) || answeredOptionIds[msgId]) return;
     soundManager.playClick();
     setAnsweredOptionIds((prev) => ({ ...prev, [msgId]: true }));
     if (onSendChatMessage) {
@@ -133,7 +134,8 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
         option.replyText,
         option.nextContactReply,
         option.cashEffect,
-        option.reputationEffect
+        option.reputationEffect,
+        msgId
       );
     }
   };
@@ -200,6 +202,9 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
               <>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                 <span className="text-[10px] font-mono text-cyan-300">
+                  {gameState.activeTrainingJob.pipeline
+                    ? `${gameState.activeTrainingJob.pipeline.currentPhase === 'data_tokenization' ? 'TOK' : gameState.activeTrainingJob.pipeline.currentPhase.toUpperCase()} · `
+                    : ''}
                   {gameState.activeTrainingJob.modelName}: {gameState.activeTrainingJob.currentLoss}L
                 </span>
               </>
@@ -409,7 +414,7 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
 
             {/* Chat Messages Feed */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-950">
-              {activeContact.messages.map((msg) => (
+              {(activeContact.messages || []).map((msg) => (
                 <div
                   key={msg.id}
                   className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
@@ -425,8 +430,8 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
                   </div>
                   <span className="text-[9px] text-slate-500 font-mono mt-0.5 px-1">{msg.timestamp}</span>
 
-                  {/* Reply Options if contact asks a prompt */}
-                  {msg.options && msg.options.length > 0 && !answeredOptionIds[msg.id] && (
+                  {/* Reply Options if contact asks a prompt (AT-14 persisted check) */}
+                  {msg.options && msg.options.length > 0 && !answeredOptionIds[msg.id] && !persistedAnswered.includes(msg.id) && (
                     <div className="mt-2 space-y-1.5 w-full">
                       {msg.options.map((opt) => (
                         <button
