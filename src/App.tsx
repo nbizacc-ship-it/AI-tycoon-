@@ -32,6 +32,7 @@ import {
 import { GPU_CATALOG, OFFICE_TIER_DATA, PRODUCT_FEATURES, RESEARCH_TREE } from './game/simulation/constants';
 import {
   calculateBulkGpuCost,
+  calculateCompanyValuation,
   calculateHardwareResaleValue,
   calculateRefurbishCost,
   calculateUpdatedBrandAwareness,
@@ -106,6 +107,23 @@ import {
   createRivalShowdownEncounter,
   syncCrabHqUnlocks,
 } from './game/simulation/extendedFeatures';
+import { DeviceStudioModal } from './game/ui/DeviceStudioModal';
+import { GlobalRetailModal } from './game/ui/GlobalRetailModal';
+import { StockExchangeModal } from './game/ui/StockExchangeModal';
+import {
+  applyDevicePatch,
+  buyRivalEquity,
+  closeStockPosition,
+  computeAntitrustState,
+  createDefaultAntitrustState,
+  createDefaultRetailRegions,
+  createDefaultRivalHoldings,
+  createDefaultStockExchange,
+  launchCompanyIpo,
+  openStockPosition,
+  sellRivalEquity,
+  upgradeRetailRegion,
+} from './game/simulation/devicesTycoon';
 import type {
   AutopilotTask,
   AutopilotTemplateId,
@@ -114,9 +132,11 @@ import type {
   CrabRoomThemeId,
   CustomerStoryRun,
   HackathonRecord,
+  HardwareDevice,
   OfficeChaosChoice,
   OfficeChaosEvent,
   RivalShowdownRecord,
+  TrainedModel,
 } from './game/simulation/types';
 
 export default function App() {
@@ -275,7 +295,7 @@ export default function App() {
   const lastAutosaveKeyRef = useRef<string>('');
   useEffect(() => {
     if (screen !== 'playing' || gameState.isGameOver) return;
-    const key = `${gameState.currentDate.year}-${gameState.currentDate.month}|m:${gameState.trainedModels.length}|p:${gameState.products.length}`;
+    const key = `${gameState.currentDate.year}-${gameState.currentDate.month}|m:${gameState.trainedModels.length}|p:${gameState.products.length}|d:${(gameState.hardwareDevices || []).length}`;
     if (lastAutosaveKeyRef.current && lastAutosaveKeyRef.current !== key) {
       saveGame(gameState, 'autosave');
       setSaveVersion((v) => v + 1);
@@ -288,6 +308,7 @@ export default function App() {
     gameState.currentDate.month,
     gameState.trainedModels.length,
     gameState.products.length,
+    gameState.hardwareDevices?.length,
   ]);
 
   useEffect(() => {
@@ -2687,6 +2708,474 @@ export default function App() {
     return false;
   };
 
+  // ========================================================
+  // DEVICES TYCOON: HARDWARE, RETAIL, EXCHANGE, M&A HANDLERS
+  // ========================================================
+
+  const handleLaunchDevice = (device: HardwareDevice, initialBatchCost: number): boolean => {
+    const cost = Math.max(0, Math.round(initialBatchCost));
+    if (!gameState.infiniteCash && gameState.cash < cost) {
+      soundManager.playWarning();
+      showToast(`Need $${cost.toLocaleString()} to manufacture initial batch.`, 'warning');
+      return false;
+    }
+    soundManager.playSuccess();
+    triggerHaptic('medium');
+    setConfettiTrigger((c) => c + 1);
+    setGameState((prev) => {
+      const nextDevices = [...(prev.hardwareDevices || []), device];
+      const holdings = prev.rivalHoldings || createDefaultRivalHoldings(prev.competitors);
+      const nextAntitrust = computeAntitrustState(
+        prev.antitrustState || createDefaultAntitrustState(),
+        prev.competitors,
+        holdings,
+        prev.products.length,
+        nextDevices.length
+      );
+      const nextCash = prev.infiniteCash ? prev.cash : prev.cash - cost;
+      return syncFinancialEstimates({
+        ...prev,
+        cash: nextCash,
+        hardwareDevices: nextDevices,
+        antitrustState: nextAntitrust,
+        brandAwareness: Math.min(100, prev.brandAwareness + 4),
+        reputation: Math.min(100, prev.reputation + (device.reviewScore >= 8 ? 3 : 1)),
+        notifications: [
+          {
+            id: `hw_launch_${device.id}`,
+            title: `Launched ${device.name} (v${device.version})`,
+            message: `Press average ${device.reviewScore.toFixed(1)}/10 · ${device.monthlyBatchTarget.toLocaleString()} units queued.`,
+            date: prev.currentDate,
+            type: 'milestone' as const,
+            read: false,
+          },
+          ...prev.notifications,
+        ].slice(0, 60),
+      });
+    });
+    showToast(`${device.name} launched (${device.reviewScore.toFixed(1)}/10 avg press score).`, 'success');
+    return true;
+  };
+
+  const handlePatchDevice = (deviceId: string, complaintId: string) => {
+    const dev = (gameState.hardwareDevices || []).find((d) => d.id === deviceId);
+    if (!dev) return;
+    const res = applyDevicePatch(dev, complaintId);
+    if (!res.applied) return;
+    if (!gameState.infiniteCash && gameState.cash < res.cost) {
+      soundManager.playWarning();
+      showToast(`Need $${res.cost.toLocaleString()} to ship firmware patch.`, 'warning');
+      return;
+    }
+    soundManager.playSuccess();
+    setGameState((prev) =>
+      syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash - res.cost,
+        hardwareDevices: (prev.hardwareDevices || []).map((d) => (d.id === deviceId ? res.updated : d)),
+        devicePatchesApplied: (prev.devicePatchesApplied || 0) + 1,
+        reputation: Math.min(100, prev.reputation + 1),
+      })
+    );
+    showToast(`Firmware patch shipped for ${dev.name}. Reviews lifted to ${res.updated.reviewScore.toFixed(1)}/10.`, 'success');
+  };
+
+  const handleUpgradeRetailRegion = (regionId: string) => {
+    const regions =
+      gameState.retailRegions && gameState.retailRegions.length === 6
+        ? gameState.retailRegions
+        : createDefaultRetailRegions();
+    const target = regions.find((r) => r.id === regionId);
+    if (!target) return;
+    const res = upgradeRetailRegion(target);
+    if (!res.ok) return;
+    if (!gameState.infiniteCash && gameState.cash < res.cost) {
+      soundManager.playWarning();
+      showToast(`Need $${res.cost.toLocaleString()} to upgrade ${target.name} flagship.`, 'warning');
+      return;
+    }
+    soundManager.playSuccess();
+    setGameState((prev) => {
+      const base =
+        prev.retailRegions && prev.retailRegions.length === 6
+          ? prev.retailRegions
+          : createDefaultRetailRegions();
+      return syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash - res.cost,
+        retailRegions: base.map((r) => (r.id === regionId ? res.updated : r)),
+        brandAwareness: Math.min(100, prev.brandAwareness + 3),
+      });
+    });
+    showToast(`${target.name} upgraded to Flagship Lvl ${res.updated.storeLevel}.`, 'success');
+  };
+
+  const handleUpdateBatchTarget = (deviceId: string, batch: number) => {
+    const safeBatch = Math.max(0, Math.round(batch));
+    setGameState((prev) =>
+      syncFinancialEstimates({
+        ...prev,
+        hardwareDevices: (prev.hardwareDevices || []).map((d) =>
+          d.id === deviceId ? { ...d, monthlyBatchTarget: safeBatch } : d
+        ),
+      })
+    );
+  };
+
+  const handleLaunchIpo = (floatPct: number) => {
+    const exchange = gameState.stockExchange || createDefaultStockExchange(gameState.companyName);
+    const valuation = calculateCompanyValuation(gameState);
+    const res = launchCompanyIpo(exchange, valuation, floatPct, gameState.currentDate);
+    if (!res.ok) {
+      soundManager.playWarning();
+      showToast(res.reason || 'IPO requirements not met.', 'warning');
+      return;
+    }
+    soundManager.playSuccess();
+    setConfettiTrigger((c) => c + 1);
+    setGameState((prev) =>
+      syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash + res.proceeds,
+        stockExchange: res.updated,
+        founderEquityPercent: res.updated.founderOwnershipPct,
+        reputation: Math.min(100, prev.reputation + 6),
+        notifications: [
+          {
+            id: `ipo_${Date.now()}`,
+            title: `${res.updated.ticker} Rings the Opening Bell!`,
+            message: `Raised $${res.proceeds.toLocaleString()} net IPO proceeds at $${res.updated.sharePrice.toFixed(2)}/share.`,
+            date: prev.currentDate,
+            type: 'milestone' as const,
+            read: false,
+          },
+          ...prev.notifications,
+        ].slice(0, 60),
+      })
+    );
+    showToast(`IPO live! Raised $${res.proceeds.toLocaleString()} (${res.updated.ticker}).`, 'success');
+  };
+
+  const handleSetDividendRate = (ratePct: number) => {
+    const clamped = Math.max(0, Math.min(10, ratePct));
+    setGameState((prev) => {
+      const ex = prev.stockExchange || createDefaultStockExchange(prev.companyName);
+      return syncFinancialEstimates({
+        ...prev,
+        stockExchange: { ...ex, dividendRatePct: clamped },
+      });
+    });
+  };
+
+  const handleBuybackShares = (pct: number) => {
+    const ex = gameState.stockExchange || createDefaultStockExchange(gameState.companyName);
+    if (!ex.isPublic || ex.publicFloatPct < pct) return;
+    const shares = Math.round(ex.totalShares * (pct / 100));
+    const cost = Math.round(shares * ex.sharePrice * 1.03);
+    if (!gameState.infiniteCash && gameState.cash < cost) {
+      soundManager.playWarning();
+      showToast(`Need $${cost.toLocaleString()} for ${pct}% share buyback.`, 'warning');
+      return;
+    }
+    soundManager.playSuccess();
+    setGameState((prev) => {
+      const cur = prev.stockExchange || createDefaultStockExchange(prev.companyName);
+      const nextFloat = Math.max(0, cur.publicFloatPct - pct);
+      return syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash - cost,
+        founderEquityPercent: Math.min(100, 100 - nextFloat),
+        stockExchange: {
+          ...cur,
+          publicFloatPct: nextFloat,
+          founderOwnershipPct: Math.min(100, 100 - nextFloat),
+          shareholderSentiment: Math.min(100, cur.shareholderSentiment + 8),
+          sharePrice: +(cur.sharePrice * 1.04).toFixed(2),
+        },
+      });
+    });
+    showToast(`Repurchased ${pct}% float for $${cost.toLocaleString()}.`, 'success');
+  };
+
+  const handleOpenStockPosition = (
+    targetType: 'player' | 'rival',
+    targetId: string,
+    side: 'long' | 'short',
+    shares: number
+  ) => {
+    const ex = gameState.stockExchange || createDefaultStockExchange(gameState.companyName);
+    const holdings =
+      gameState.rivalHoldings && Object.keys(gameState.rivalHoldings).length > 0
+        ? gameState.rivalHoldings
+        : createDefaultRivalHoldings(gameState.competitors);
+    const rival = targetType === 'rival' ? gameState.competitors.find((c) => c.id === targetId) : undefined;
+    const symbol = targetType === 'player' ? ex.ticker : holdings[targetId]?.ticker || 'AI';
+    const targetName = targetType === 'player' ? gameState.companyName : rival?.name || symbol;
+    const res = openStockPosition({
+      exchange: ex,
+      rivalHoldings: holdings,
+      cash: gameState.cash,
+      infiniteCash: gameState.infiniteCash,
+      targetType,
+      targetId,
+      targetName,
+      symbol,
+      side,
+      shares,
+      date: gameState.currentDate,
+    });
+    if (!res.ok) {
+      soundManager.playWarning();
+      showToast(res.reason || 'Order rejected.', 'warning');
+      return;
+    }
+    soundManager.playClick();
+    setGameState((prev) =>
+      syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash + res.cashDelta,
+        stockExchange: res.updatedExchange,
+      })
+    );
+    showToast(`${side === 'short' ? 'Shorted' : 'Bought'} ${shares.toLocaleString()} ${symbol} shares.`, 'success');
+  };
+
+  const handleCloseStockPosition = (positionId: string) => {
+    const ex = gameState.stockExchange || createDefaultStockExchange(gameState.companyName);
+    const holdings =
+      gameState.rivalHoldings && Object.keys(gameState.rivalHoldings).length > 0
+        ? gameState.rivalHoldings
+        : createDefaultRivalHoldings(gameState.competitors);
+    const res = closeStockPosition(ex, holdings, positionId);
+    if (!res.ok) return;
+    soundManager.playSuccess();
+    setGameState((prev) =>
+      syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash + res.cashReturned,
+        stockExchange: res.updatedExchange,
+      })
+    );
+    const sign = res.realizedPnl >= 0 ? '+' : '';
+    showToast(`Closed position (${sign}$${res.realizedPnl.toLocaleString()} P&L).`, res.realizedPnl >= 0 ? 'success' : 'warning');
+  };
+
+  const handleSettleLawsuit = (lawsuitId: string) => {
+    const ex = gameState.stockExchange || createDefaultStockExchange(gameState.companyName);
+    const target = ex.lawsuits.find((l) => l.id === lawsuitId);
+    if (!target) return;
+    if (!gameState.infiniteCash && gameState.cash < target.settlementAmount) {
+      soundManager.playWarning();
+      showToast(`Need $${target.settlementAmount.toLocaleString()} to settle lawsuit.`, 'warning');
+      return;
+    }
+    soundManager.playClick();
+    setGameState((prev) => {
+      const cur = prev.stockExchange || createDefaultStockExchange(prev.companyName);
+      return syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash - target.settlementAmount,
+        stockExchange: {
+          ...cur,
+          lawsuits: cur.lawsuits.filter((l) => l.id !== lawsuitId),
+          shareholderSentiment: Math.min(100, cur.shareholderSentiment + 5),
+        },
+      });
+    });
+    showToast(`Settled ${target.title} for $${target.settlementAmount.toLocaleString()}.`, 'info');
+  };
+
+  const handleBuyRivalStake = (rivalId: string, deltaPct: number) => {
+    const holdings =
+      gameState.rivalHoldings && Object.keys(gameState.rivalHoldings).length > 0
+        ? gameState.rivalHoldings
+        : createDefaultRivalHoldings(gameState.competitors);
+    const target = holdings[rivalId];
+    if (!target) return;
+    const res = buyRivalEquity(target, deltaPct);
+    if (!res.ok) return;
+    if (!gameState.infiniteCash && gameState.cash < res.cost) {
+      soundManager.playWarning();
+      showToast(`Need $${res.cost.toLocaleString()} to acquire ${deltaPct}% of ${target.ticker}.`, 'warning');
+      return;
+    }
+    soundManager.playSuccess();
+    setGameState((prev) => {
+      const base =
+        prev.rivalHoldings && Object.keys(prev.rivalHoldings).length > 0
+          ? prev.rivalHoldings
+          : createDefaultRivalHoldings(prev.competitors);
+      const nextHoldings = { ...base, [rivalId]: res.updated };
+      const nextAntitrust = computeAntitrustState(
+        prev.antitrustState || createDefaultAntitrustState(),
+        prev.competitors,
+        nextHoldings,
+        prev.products.length,
+        (prev.hardwareDevices || []).length
+      );
+      return syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash - res.cost,
+        rivalHoldings: nextHoldings,
+        antitrustState: nextAntitrust,
+      });
+    });
+    if (res.crossedMilestone === 'acquired') {
+      setConfettiTrigger((c) => c + 1);
+      showToast(`100% Buyout complete! Choose Subsidiary or Merge for ${target.ticker}.`, 'success');
+    } else if (res.crossedMilestone === 'controlling') {
+      showToast(`Controlling stake reached in ${target.ticker} (55% profit share active).`, 'success');
+    } else {
+      showToast(`Acquired ${deltaPct}% equity in ${target.ticker} (${res.updated.playerOwnershipPct}% total).`, 'success');
+    }
+  };
+
+  const handleSellRivalStake = (rivalId: string, deltaPct: number) => {
+    const holdings =
+      gameState.rivalHoldings && Object.keys(gameState.rivalHoldings).length > 0
+        ? gameState.rivalHoldings
+        : createDefaultRivalHoldings(gameState.competitors);
+    const target = holdings[rivalId];
+    if (!target) return;
+    const res = sellRivalEquity(target, deltaPct);
+    if (!res.ok) return;
+    soundManager.playClick();
+    setGameState((prev) => {
+      const base =
+        prev.rivalHoldings && Object.keys(prev.rivalHoldings).length > 0
+          ? prev.rivalHoldings
+          : createDefaultRivalHoldings(prev.competitors);
+      const nextHoldings = { ...base, [rivalId]: res.updated };
+      const nextAntitrust = computeAntitrustState(
+        prev.antitrustState || createDefaultAntitrustState(),
+        prev.competitors,
+        nextHoldings,
+        prev.products.length,
+        (prev.hardwareDevices || []).length
+      );
+      return syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash + res.proceeds,
+        rivalHoldings: nextHoldings,
+        antitrustState: nextAntitrust,
+      });
+    });
+    showToast(`Sold ${deltaPct}% of ${target.ticker} for $${res.proceeds.toLocaleString()}.`, 'info');
+  };
+
+  const handleResolveBuyoutMode = (rivalId: string, mode: 'subsidiary' | 'merged') => {
+    const rival = gameState.competitors.find((c) => c.id === rivalId);
+    if (!rival) return;
+    soundManager.playSuccess();
+    setGameState((prev) => {
+      const base =
+        prev.rivalHoldings && Object.keys(prev.rivalHoldings).length > 0
+          ? prev.rivalHoldings
+          : createDefaultRivalHoldings(prev.competitors);
+      const cur = base[rivalId];
+      if (!cur) return prev;
+      const nextHoldings = {
+        ...base,
+        [rivalId]: { ...cur, postBuyoutMode: mode, awaitingBuyoutChoice: false },
+      };
+      let nextModels = prev.trainedModels;
+      if (mode === 'merged') {
+        const s = rival.latestModelScore;
+        const absorbed: TrainedModel = {
+          id: `merged_${rival.id}_${Date.now()}`,
+          name: `${rival.latestModelName} (Acquired)`,
+          version: '1.0',
+          architecture: 'transformer_dense',
+          parametersBillion: Math.max(7, Math.round(s * 0.9)),
+          contextLengthTokens: 128000,
+          trainedTokensBillion: Math.max(100, Math.round(s * 12)),
+          layers: 48,
+          hiddenDim: 5120,
+          heads: 40,
+          kvHeads: 8,
+          precision: 'BF16',
+          datasetBlend: {
+            webPct: 35,
+            codePct: 25,
+            mathPct: 20,
+            arxivPct: 15,
+            syntheticPct: 5,
+          },
+          trainingHyperparams: {
+            optimizer: 'AdamW',
+            learningRate: 3e-4,
+            warmupSteps: 2000,
+            weightDecay: 0.1,
+            gradClipNorm: 1.0,
+            globalBatchTokens: 2000000,
+            tensorParallelism: 2,
+            pipelineParallelism: 1,
+            precision: 'BF16',
+            activation: 'SwiGLU',
+          },
+          benchmarks: {
+            mmlu: Math.min(99, s),
+            coding: Math.min(99, Math.max(40, s - 2)),
+            reasoning: Math.min(99, Math.max(40, s - 1)),
+            writing: Math.min(99, Math.max(40, s)),
+            safety: Math.min(99, Math.max(50, s - 3)),
+            gpqaDiamond: Math.min(99, Math.max(30, s - 8)),
+            arenaElo: Math.round(980 + s * 4.5),
+            latencyTokensSec: 85,
+            overallScore: s,
+          },
+          trainingCost: 0,
+          createdDate: prev.currentDate,
+          isProprietary: true,
+          isOpenWeights: false,
+        };
+        nextModels = [...prev.trainedModels, absorbed];
+      }
+      return syncFinancialEstimates({
+        ...prev,
+        trainedModels: nextModels,
+        rivalHoldings: nextHoldings,
+        reputation: Math.min(100, prev.reputation + (mode === 'merged' ? 5 : 2)),
+        brandAwareness: Math.min(100, prev.brandAwareness + 4),
+      });
+    });
+    showToast(
+      mode === 'subsidiary'
+        ? `${rival.name} now operates as an autonomous Subsidiary.`
+        : `Merged ${rival.name} into Core Lab! Absorbed ${rival.latestModelName}.`,
+      'success'
+    );
+  };
+
+  const handlePayAntitrustFine = () => {
+    const at = gameState.antitrustState || createDefaultAntitrustState();
+    const fee = Math.max(35000, Math.round(at.scrutinyScore * 2200));
+    if (!gameState.infiniteCash && gameState.cash < fee) {
+      soundManager.playWarning();
+      showToast(`Need $${fee.toLocaleString()} for regulatory settlement.`, 'warning');
+      return;
+    }
+    soundManager.playClick();
+    setGameState((prev) => {
+      const cur = prev.antitrustState || createDefaultAntitrustState();
+      const nextScrutiny = Math.max(0, cur.scrutinyScore - 28);
+      return syncFinancialEstimates({
+        ...prev,
+        cash: prev.infiniteCash ? prev.cash : prev.cash - fee,
+        antitrustState: {
+          ...cur,
+          scrutinyScore: nextScrutiny,
+          finesPaidTotal: cur.finesPaidTotal + fee,
+          lastFineAmount: fee,
+          breakupWarningActive: nextScrutiny >= 78,
+          breakupMonthsLeft: nextScrutiny >= 78 ? cur.breakupMonthsLeft : 0,
+          complianceMonthlyCost: nextScrutiny >= 20 ? Math.round((nextScrutiny - 15) * 480) : 0,
+        },
+      });
+    });
+    showToast(`Paid $${fee.toLocaleString()} antitrust settlement (-28 risk).`, 'info');
+  };
+
   const saveSummary = React.useMemo(() => getSaveSummary('autosave'), [saveVersion, screen]);
 
 
@@ -2881,6 +3370,38 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'device_studio' && (
+            <DeviceStudioModal
+              gameState={gameState}
+              onClose={() => setActiveTab('none')}
+              onLaunchDevice={handleLaunchDevice}
+              onPatchDevice={handlePatchDevice}
+            />
+          )}
+
+          {activeTab === 'retail' && (
+            <GlobalRetailModal
+              gameState={gameState}
+              onClose={() => setActiveTab('none')}
+              onUpgradeRegion={handleUpgradeRetailRegion}
+              onUpdateBatchTarget={handleUpdateBatchTarget}
+              onOpenDeviceStudio={() => setActiveTab('device_studio')}
+            />
+          )}
+
+          {activeTab === 'exchange' && (
+            <StockExchangeModal
+              gameState={gameState}
+              onClose={() => setActiveTab('none')}
+              onLaunchIpo={handleLaunchIpo}
+              onSetDividend={handleSetDividendRate}
+              onBuyback={handleBuybackShares}
+              onOpenPosition={handleOpenStockPosition}
+              onClosePosition={handleCloseStockPosition}
+              onSettleLawsuit={handleSettleLawsuit}
+            />
+          )}
+
           {activeTab === 'market' && (
             <CompetitorsModal
               gameState={gameState}
@@ -2888,6 +3409,10 @@ export default function App() {
               onArenaDuelComplete={handleArenaDuelComplete}
               onCompleteHackathon={handleCompleteHackathon}
               onStartShowdown={handleStartShowdown}
+              onBuyRivalStake={handleBuyRivalStake}
+              onSellRivalStake={handleSellRivalStake}
+              onResolveBuyoutMode={handleResolveBuyoutMode}
+              onPayAntitrustFine={handlePayAntitrustFine}
             />
           )}
 

@@ -14,6 +14,9 @@ import {
   Newspaper,
   Smartphone,
   Terminal,
+  Cpu,
+  Store,
+  CandlestickChart,
 } from 'lucide-react';
 
 export type ActiveNavTab =
@@ -23,6 +26,9 @@ export type ActiveNavTab =
   | 'models'
   | 'infrastructure'
   | 'products'
+  | 'device_studio'
+  | 'retail'
+  | 'exchange'
   | 'marketing'
   | 'employees'
   | 'finance'
@@ -50,24 +56,27 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   unreadChatCount = 0,
 }) => {
   const leftItems: { id: ActiveNavTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'research', label: 'Research', icon: <GraduationCap className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
-    { id: 'employees', label: 'Talent', icon: <Users className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
-    { id: 'headquarters', label: 'Office', icon: <Building2 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
-    { id: 'infrastructure', label: 'Hardware', icon: <Server className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
-    { id: 'products', label: 'Products', icon: <Briefcase className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
-    { id: 'marketing', label: 'Marketing', icon: <Megaphone className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
+    { id: 'research', label: 'Research', icon: <GraduationCap className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'employees', label: 'Talent', icon: <Users className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'headquarters', label: 'Office', icon: <Building2 className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'infrastructure', label: 'Hardware', icon: <Server className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'device_studio', label: 'Device Studio', icon: <Cpu className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'products', label: 'Products', icon: <Briefcase className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'retail', label: 'Global Retail', icon: <Store className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
   ];
 
   const rightItems: { id: ActiveNavTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'finance', label: 'Finance', icon: <LineChart className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
-    { id: 'market', label: 'Competitors', icon: <Trophy className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
-    { id: 'news', label: 'Tech Feed', icon: <Newspaper className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> },
+    { id: 'marketing', label: 'Marketing', icon: <Megaphone className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'finance', label: 'Finance', icon: <LineChart className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'exchange', label: 'Exchange', icon: <CandlestickChart className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'market', label: 'Competitors', icon: <Trophy className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
+    { id: 'news', label: 'Tech Feed', icon: <Newspaper className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" /> },
   ];
 
   const iconBtnCls = (isActive: boolean) =>
     `hud-dock-btn relative group w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${
       isActive
-        ? 'bg-white/15 text-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.25)]'
+        ? 'bg-[#2b90ff]/25 text-cyan-200 ring-1 ring-sky-400/50 shadow-[0_0_16px_rgba(43,144,255,0.35)]'
         : 'text-white/75 hover:text-white hover:bg-white/10'
     }`;
 

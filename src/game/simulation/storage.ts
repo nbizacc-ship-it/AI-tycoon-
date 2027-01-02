@@ -2,6 +2,12 @@ import { GameState, AIProduct, ChatContact } from './types';
 import { createInitialState } from './engine';
 import { syncFinancialEstimates, sanitizePrice } from './rules';
 import { getDaysInMonth } from './features';
+import {
+  createDefaultAntitrustState,
+  createDefaultRetailRegions,
+  createDefaultRivalHoldings,
+  createDefaultStockExchange,
+} from './devicesTycoon';
 
 const STORAGE_KEY_PREFIX = 'ai_tycoon_save_';
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -230,6 +236,44 @@ export function normalizeGameState(raw: unknown): GameState | null {
     rivalShowdownHistory: Array.isArray(parsed.rivalShowdownHistory) ? parsed.rivalShowdownHistory.slice(0, 30) : [],
     resolvedShowdownIds: Array.isArray(parsed.resolvedShowdownIds) ? parsed.resolvedShowdownIds : [],
     lastShowdownDayStamp: Math.round(finiteOr(parsed.lastShowdownDayStamp, 0)),
+    // Devices Tycoon Upgrade Pack (backward-compatible round-trip preservation)
+    hardwareDevices: Array.isArray(parsed.hardwareDevices) ? parsed.hardwareDevices : [],
+    retailRegions:
+      Array.isArray(parsed.retailRegions) && parsed.retailRegions.length === 6
+        ? parsed.retailRegions
+        : createDefaultRetailRegions(),
+    stockExchange:
+      parsed.stockExchange && typeof parsed.stockExchange === 'object'
+        ? {
+            ...createDefaultStockExchange(
+              typeof parsed.companyName === 'string' ? parsed.companyName : defaults.companyName
+            ),
+            ...parsed.stockExchange,
+            positions: Array.isArray(parsed.stockExchange.positions) ? parsed.stockExchange.positions : [],
+            lawsuits: Array.isArray(parsed.stockExchange.lawsuits) ? parsed.stockExchange.lawsuits : [],
+            priceHistory: Array.isArray(parsed.stockExchange.priceHistory) && parsed.stockExchange.priceHistory.length > 0
+              ? parsed.stockExchange.priceHistory
+              : createDefaultStockExchange(defaults.companyName).priceHistory,
+            macroHistory: Array.isArray(parsed.stockExchange.macroHistory) && parsed.stockExchange.macroHistory.length > 0
+              ? parsed.stockExchange.macroHistory
+              : createDefaultStockExchange(defaults.companyName).macroHistory,
+          }
+        : createDefaultStockExchange(
+            typeof parsed.companyName === 'string' ? parsed.companyName : defaults.companyName
+          ),
+    rivalHoldings:
+      parsed.rivalHoldings && typeof parsed.rivalHoldings === 'object' && Object.keys(parsed.rivalHoldings).length > 0
+        ? parsed.rivalHoldings
+        : createDefaultRivalHoldings(
+            Array.isArray(parsed.competitors) && parsed.competitors.length > 0 ? parsed.competitors : defaults.competitors
+          ),
+    antitrustState:
+      parsed.antitrustState && typeof parsed.antitrustState === 'object'
+        ? { ...createDefaultAntitrustState(), ...parsed.antitrustState }
+        : createDefaultAntitrustState(),
+    appVisualThemes:
+      parsed.appVisualThemes && typeof parsed.appVisualThemes === 'object' ? parsed.appVisualThemes : {},
+    devicePatchesApplied: Math.max(0, Math.round(finiteOr(parsed.devicePatchesApplied, 0))),
     isGameOver: !!parsed.isGameOver,
     isPaused: !!(
       parsed.isPaused &&

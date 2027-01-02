@@ -569,6 +569,16 @@ export interface FinancialRecord {
     officeRent: number;
     marketing: number;
     productOperations?: number;
+    hardwareSales?: number;
+    subsidiaryProfit?: number;
+    stockDividendsIn?: number;
+    retailLeases?: number;
+    manufacturingCost?: number;
+    warehouseHoldingFee?: number;
+    shareholderDividendsOut?: number;
+    shortBorrowFees?: number;
+    antitrustCompliance?: number;
+    legalSettlements?: number;
   };
 }
 
@@ -722,6 +732,14 @@ export interface GameState {
   rivalShowdownHistory?: RivalShowdownRecord[];
   resolvedShowdownIds?: string[];
   lastShowdownDayStamp?: number;
+  // Devices Tycoon Upgrade Pack (Hardware Studio, Global Retail, Full Exchange, M&A, Media Reviews)
+  hardwareDevices?: HardwareDevice[];
+  retailRegions?: RetailRegionState[];
+  stockExchange?: StockExchangeState;
+  rivalHoldings?: Record<string, RivalEquityHolding>;
+  antitrustState?: AntitrustState;
+  appVisualThemes?: Record<string, DeviceOsThemeConfig>;
+  devicePatchesApplied?: number;
 }
 
 export type CoolingTier = 'air' | 'airflow' | 'liquid';
@@ -1504,4 +1522,233 @@ export interface RivalShowdownRecord {
   leadsDelta: number;
   date: GameDate;
 }
+
+// ============================================================================
+// 14. DEVICES TYCOON UPGRADE PACK
+// ============================================================================
+
+export type HardwareCategory = 'smartphone' | 'home_hub' | 'edge_pc' | 'ai_robot';
+export type DeviceBodyStyle = 'rounded' | 'squared' | 'sculpted' | 'monolith';
+export type DeviceMaterial = 'titanium' | 'anodized_aluminum' | 'matte_glass' | 'ceramic' | 'carbon';
+export type DeviceCameraLayout = 'single' | 'dual_vertical' | 'triple_island' | 'quad_matrix' | 'visor_bar';
+export type DeviceSpeakerStyle = 'minimal_slit' | 'acoustic_mesh' | 'dual_grille' | 'finned_vent';
+export type DeviceOsAccent = 'tech_blue' | 'cyan' | 'emerald' | 'amber' | 'violet' | 'rose';
+export type DeviceIconStyle = 'rounded' | 'squircle' | 'circle' | 'minimal';
+export type DeviceBoxStyle = 'matte_black' | 'pearl_white' | 'titanium_edition' | 'cyber_blue';
+
+export interface DeviceOsThemeConfig {
+  accent: DeviceOsAccent;
+  surface: 'dark' | 'light';
+  iconStyle: DeviceIconStyle;
+  bootStyle: 'pulse' | 'minimal' | 'gradient';
+  controlLayout: 'compact' | 'tiles' | 'sidebar';
+}
+
+export interface DeviceVisualConfig {
+  bodyStyle: DeviceBodyStyle;
+  material: DeviceMaterial;
+  colorHex: string;
+  colorName: string;
+  bezelMm: number; // 1.0 - 6.0
+  cameraLayout: DeviceCameraLayout;
+  speakerStyle: DeviceSpeakerStyle;
+  ledAccent: boolean;
+  osTheme: DeviceOsThemeConfig;
+  boxStyle: DeviceBoxStyle;
+}
+
+export interface DeviceInternalSpecs {
+  npuTier: 1 | 2 | 3 | 4 | 5;
+  ramTier: 1 | 2 | 3 | 4 | 5;
+  batteryTier: 1 | 2 | 3 | 4 | 5;
+  coolingTier: 1 | 2 | 3 | 4 | 5;
+  displayTier: 1 | 2 | 3 | 4 | 5;
+  storageTier: 1 | 2 | 3 | 4 | 5;
+}
+
+export interface ReviewDeltaItem {
+  pillar: 'specs' | 'design' | 'os' | 'value' | 'supply';
+  label: string;
+  delta: number; // signed e.g. +1.2 or -1.4
+  hint?: string;
+}
+
+export interface MediaOutletReview {
+  outletId: string;
+  outletName: string;
+  monogram: string;
+  focusLabel: string;
+  score: number; // 1.0 - 10.0
+  verdict: string;
+  deltas: ReviewDeltaItem[];
+}
+
+export interface DeviceComplaintTicket {
+  id: string;
+  category: 'thermal' | 'battery' | 'os_ux' | 'pricing' | 'supply' | 'design';
+  severity: 'minor' | 'major' | 'critical';
+  title: string;
+  detail: string;
+  ratingDrag: number;
+  patchable: boolean;
+  patchCost: number;
+  patched: boolean;
+}
+
+export interface HardwareDevice {
+  id: string;
+  name: string;
+  version: number;
+  parentDeviceId?: string;
+  category: HardwareCategory;
+  modelId: string;
+  modelName: string;
+  visual: DeviceVisualConfig;
+  internals: DeviceInternalSpecs;
+  bomUnitCost: number;
+  retailPrice: number;
+  thermalScore: number; // 0-100 (100 optimal, <50 overheating)
+  batteryScore: number; // 0-100
+  performanceScore: number; // 0-100
+  designScore: number; // 0-100
+  releaseDate: GameDate;
+  monthlyBatchTarget: number;
+  inventoryUnits: number;
+  regionalInventory: Record<RetailRegionId, number>;
+  unitsSoldLastMonth: number;
+  unitsSoldTotal: number;
+  stockoutsLastMonth: number;
+  excessUnitsLastMonth: number;
+  holdingFeeLastMonth: number;
+  revenueLastMonth: number;
+  monthsOnMarket: number;
+  hypeScore: number; // 0-100 (decays over time)
+  reviewScore: number; // 1.0 - 10.0
+  pillarScores: {
+    specs: number;
+    design: number;
+    os: number;
+    value: number;
+    supply: number;
+  };
+  outletReviews: MediaOutletReview[];
+  complaints: DeviceComplaintTicket[];
+  patchCount: number;
+  activeStatus: 'selling' | 'discontinued';
+}
+
+export type RetailRegionId =
+  | 'north_america'
+  | 'europe'
+  | 'east_asia'
+  | 'south_asia'
+  | 'latin_america'
+  | 'mena';
+
+export interface RetailRegionState {
+  id: RetailRegionId;
+  name: string;
+  shortCode: string;
+  storeLevel: 0 | 1 | 2 | 3;
+  demandIndex: number; // 0.5 - 1.5
+  purchasingPower: number; // 0.5 - 1.4
+  baseLeaseMonthly: number;
+  upgradeCostNext: number;
+  conversionBoostPct: number;
+  warehouseCap: number;
+  lastMonthRevenue: number;
+  lastMonthUnits: number;
+  lastMonthFootTraffic: number;
+}
+
+export type MarketRegime = 'expansion' | 'bubble' | 'correction' | 'crash' | 'recession';
+export type AnalystRating = 'strong_buy' | 'buy' | 'hold' | 'sell' | 'strong_sell';
+
+export interface ExchangeStockHistoryPoint {
+  label: string;
+  price: number;
+  eventTag?: 'ipo' | 'launch' | 'crash' | 'recession' | 'lawsuit' | 'earnings' | 'acquisition';
+}
+
+export interface StockPosition {
+  id: string;
+  symbol: string;
+  name: string;
+  targetType: 'player' | 'rival';
+  targetId: string;
+  side: 'long' | 'short';
+  shares: number;
+  entryPrice: number;
+  collateralLocked: number;
+  accruedBorrowFees: number;
+  openedDate: GameDate;
+}
+
+export interface ShareholderLawsuit {
+  id: string;
+  title: string;
+  reason: string;
+  settlementAmount: number;
+  defenseCost: number;
+  monthsRemaining: number;
+  severity: 'minor' | 'major';
+  filedDate: GameDate;
+}
+
+export interface StockExchangeState {
+  isPublic: boolean;
+  ticker: string;
+  sharePrice: number;
+  previousClose: number;
+  totalShares: number;
+  publicFloatPct: number;
+  founderOwnershipPct: number;
+  dividendRatePct: number; // monthly annual-equivalent yield toggle (0, 1, 2, 4)
+  shareholderSentiment: number; // 0 - 100
+  analystRating: AnalystRating;
+  analystTargetPrice: number;
+  quarterlyGuidanceRev: number;
+  quarterlyActualRev: number;
+  monthsInQuarter: number;
+  consecutiveMisses: number;
+  marketRegime: MarketRegime;
+  regimeMonthsLeft: number;
+  macroIndex: number; // base 1000
+  priceHistory: ExchangeStockHistoryPoint[];
+  macroHistory: ExchangeStockHistoryPoint[];
+  positions: StockPosition[];
+  lawsuits: ShareholderLawsuit[];
+  cumulativeDividendsPaid: number;
+  cumulativeShortPnl: number;
+  lastIpoDate?: GameDate;
+}
+
+export type RivalAcquisitionTier = 'none' | 'stake' | 'minority' | 'controlling' | 'acquired';
+export type RivalPostBuyoutMode = 'none' | 'subsidiary' | 'merged';
+
+export interface RivalEquityHolding {
+  rivalId: string;
+  ticker: string;
+  sharePrice: number;
+  priceHistory: number[];
+  playerOwnershipPct: number; // 0 - 100
+  tier: RivalAcquisitionTier;
+  postBuyoutMode: RivalPostBuyoutMode;
+  awaitingBuyoutChoice: boolean;
+  subsidiaryMonthlyProfit: number;
+  dividendYieldMonthlyPct: number;
+  perksUnlocked: string[];
+  lastValuationM: number;
+}
+
+export interface AntitrustState {
+  combinedMarketSharePct: number;
+  scrutinyScore: number; // 0 - 100
+  finesPaidTotal: number;
+  lastFineAmount: number;
+  breakupWarningActive: boolean;
+  breakupMonthsLeft: number;
+  complianceMonthlyCost: number;
+}
+
 

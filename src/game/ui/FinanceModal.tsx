@@ -88,10 +88,10 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4">
-      <div className="relative w-full max-w-5xl h-[92dvh] sm:h-[85vh] bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4 modal-backdrop-fit">
+      <div className="relative w-full max-w-5xl h-[92dvh] sm:h-[85vh] dt-shell rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100 modal-shell-fit">
         {/* Header */}
-        <div className="relative h-20 sm:h-24 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between overflow-hidden shrink-0">
+        <div className="relative h-20 sm:h-24 px-4 sm:px-6 border-b border-slate-800 flex items-center justify-between overflow-hidden shrink-0 modal-header-fit">
           <img
             src={vcBoardroomArt}
             alt="Executive VC boardroom overlooking San Francisco at twilight"
@@ -190,6 +190,24 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
                   <span className="text-slate-400">Enterprise B2B Licensing:</span>
                   <span className="text-amber-300 font-bold">${(fin.breakdown.enterprise || 0).toLocaleString()}</span>
                 </div>
+                {(fin.breakdown.hardwareSales || 0) > 0 && (
+                  <div className="flex justify-between py-1.5 border-b border-slate-900">
+                    <span className="text-slate-400">Hardware Device Sales:</span>
+                    <span className="text-sky-300 font-bold">${(fin.breakdown.hardwareSales || 0).toLocaleString()}</span>
+                  </div>
+                )}
+                {(fin.breakdown.subsidiaryProfit || 0) > 0 && (
+                  <div className="flex justify-between py-1.5 border-b border-slate-900">
+                    <span className="text-slate-400">Subsidiary Profit Share:</span>
+                    <span className="text-cyan-300 font-bold">${(fin.breakdown.subsidiaryProfit || 0).toLocaleString()}</span>
+                  </div>
+                )}
+                {(fin.breakdown.stockDividendsIn || 0) > 0 && (
+                  <div className="flex justify-between py-1.5 border-b border-slate-900">
+                    <span className="text-slate-400">Rival Stock Dividends:</span>
+                    <span className="text-emerald-300 font-bold">${(fin.breakdown.stockDividendsIn || 0).toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between py-2 font-bold text-emerald-400 border-t border-slate-800">
                   <span>Total Revenue:</span>
                   <span>${fin.totalRevenue.toLocaleString()}</span>
@@ -238,6 +256,42 @@ export const FinanceModal: React.FC<FinanceModalProps> = ({
                     )}
                   </span>
                 </div>
+                {(fin.breakdown.retailLeases || 0) > 0 && (
+                  <div className="flex justify-between py-1 border-b border-slate-900">
+                    <span className="text-slate-400">Retail Store Leases:</span>
+                    <span className="text-slate-200">${(fin.breakdown.retailLeases || 0).toLocaleString()}</span>
+                  </div>
+                )}
+                {(fin.breakdown.manufacturingCost || 0) > 0 && (
+                  <div className="flex justify-between py-1 border-b border-slate-900">
+                    <span className="text-slate-400">Device Manufacturing BOM:</span>
+                    <span className="text-slate-200">${(fin.breakdown.manufacturingCost || 0).toLocaleString()}</span>
+                  </div>
+                )}
+                {(fin.breakdown.warehouseHoldingFee || 0) > 0 && (
+                  <div className="flex justify-between py-1 border-b border-slate-900">
+                    <span className="text-slate-400">Warehouse Holding Fees:</span>
+                    <span className="text-amber-300 font-semibold">${(fin.breakdown.warehouseHoldingFee || 0).toLocaleString()}</span>
+                  </div>
+                )}
+                {(fin.breakdown.shareholderDividendsOut || 0) > 0 && (
+                  <div className="flex justify-between py-1 border-b border-slate-900">
+                    <span className="text-slate-400">Shareholder Dividends:</span>
+                    <span className="text-rose-300">${(fin.breakdown.shareholderDividendsOut || 0).toLocaleString()}</span>
+                  </div>
+                )}
+                {(fin.breakdown.shortBorrowFees || 0) > 0 && (
+                  <div className="flex justify-between py-1 border-b border-slate-900">
+                    <span className="text-slate-400">Short Borrow Fees:</span>
+                    <span className="text-rose-300">${(fin.breakdown.shortBorrowFees || 0).toLocaleString()}</span>
+                  </div>
+                )}
+                {(fin.breakdown.antitrustCompliance || 0) > 0 && (
+                  <div className="flex justify-between py-1 border-b border-slate-900">
+                    <span className="text-slate-400">Antitrust Compliance:</span>
+                    <span className="text-amber-300 font-semibold">${(fin.breakdown.antitrustCompliance || 0).toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between py-2 font-bold text-rose-400 border-t border-slate-800">
                   <span>Total Burn:</span>
                   <span>${fin.totalExpenses.toLocaleString()}</span>

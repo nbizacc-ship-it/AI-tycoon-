@@ -55,6 +55,16 @@ import {
   createRivalShowdownEncounter,
   syncCrabHqUnlocks,
 } from './extendedFeatures';
+import {
+  computeAntitrustState,
+  createDefaultAntitrustState,
+  createDefaultRetailRegions,
+  createDefaultRivalHoldings,
+  createDefaultStockExchange,
+  processMonthlyExchangeTick,
+  processMonthlyRetailAndLogistics,
+} from './devicesTycoon';
+import { calculateCompanyValuation } from './rules';
 
 const UNIVERSITIES = [
   'Stanford University', 'MIT CSAIL', 'UC Berkeley EECS', 'Carnegie Mellon (CMU)',
@@ -377,6 +387,15 @@ export function createInitialState(
 
     isGameOver: false,
     isPaused: false,
+    hardwareDevices: [],
+    retailRegions: createDefaultRetailRegions(),
+    stockExchange: createDefaultStockExchange(stateOverrides.companyName || 'Apex AI'),
+    rivalHoldings: createDefaultRivalHoldings(
+      (JSON.parse(JSON.stringify(INITIAL_COMPETITORS)) as GameState['competitors'])
+    ),
+    antitrustState: createDefaultAntitrustState(),
+    appVisualThemes: {},
+    devicePatchesApplied: 0,
     ...stateOverrides,
   };
 
@@ -904,8 +923,40 @@ export function tickSimulation(state: GameState): GameState {
     }
   }
 
-  // 6. Monthly Financial Reconciliation
+  // 6. Monthly Financial Reconciliation (+ Devices Tycoon Retail, Exchange, Lawsuits & Antitrust)
   if (isNewMonth) {
+    // 6a. Process hardware manufacturing, 6-region flagship sales, stockouts, and holding fees
+    const retailRes = processMonthlyRetailAndLogistics(
+      newState.hardwareDevices || [],
+      newState.retailRegions && newState.retailRegions.length === 6
+        ? newState.retailRegions
+        : createDefaultRetailRegions(),
+      newState.brandAwareness,
+      newState.stockExchange?.marketRegime || 'expansion'
+    );
+    newState.hardwareDevices = retailRes.devices;
+    newState.retailRegions = retailRes.regions;
+    if (retailRes.totalHoldingFees > 0) {
+      newState.notifications.unshift({
+        id: `notif_hold_${Date.now()}`,
+        date: newDate,
+        title: 'Warehouse Holding Fees Charged',
+        message: `Overproduction triggered $${retailRes.totalHoldingFees.toLocaleString()} in excess storage fees. Lower batch targets in Global Retail.`,
+        type: 'warning',
+        read: false,
+      });
+    }
+    if (retailRes.totalStockouts > 0) {
+      newState.notifications.unshift({
+        id: `notif_stockout_${Date.now()}`,
+        date: newDate,
+        title: 'Hardware Stockouts Reported',
+        message: `${retailRes.totalStockouts.toLocaleString()} buyer orders went unfulfilled last month. Raise monthly batch targets.`,
+        type: 'warning',
+        read: false,
+      });
+    }
+
     const fin = calculateMonthlyFinances(newState);
     if (newState.infiniteCash) {
       newState.cash = Math.max(999999999999, newState.cash);
@@ -914,6 +965,60 @@ export function tickSimulation(state: GameState): GameState {
     }
     newState.monthlyRevenueEst = fin.totalRevenue;
     newState.monthlyExpenseEst = fin.totalExpenses;
+
+    // 6b. Process Stock Exchange macro regime, repricing, dividends, shorts, squeeze & lawsuits
+    const exState = newState.stockExchange || createDefaultStockExchange(newState.companyName);
+    const rivalHoldings = newState.rivalHoldings || createDefaultRivalHoldings(newState.competitors);
+    const valuation = calculateCompanyValuation(newState);
+    const exTick = processMonthlyExchangeTick({
+      exchange: exState,
+      rivalHoldings,
+      monthlyRevenue: fin.totalRevenue,
+      netProfit: fin.netProfit,
+      valuation,
+      date: newDate,
+    });
+    newState.stockExchange = exTick.updatedExchange;
+    newState.rivalHoldings = exTick.updatedRivals;
+    if (exTick.eventNote) {
+      newState.notifications.unshift({
+        id: `notif_ex_${Date.now()}`,
+        date: newDate,
+        title: 'Market Exchange Alert',
+        message: exTick.eventNote,
+        type: exTick.eventNote.includes('Crash') || exTick.eventNote.includes('lawsuit') || exTick.eventNote.includes('squeeze') ? 'alert' : 'info',
+        read: false,
+      });
+    }
+
+    // 6c. Recompute antitrust scrutiny & fines
+    const antiPrev = newState.antitrustState || createDefaultAntitrustState();
+    const antiNext = computeAntitrustState(
+      antiPrev,
+      newState.competitors,
+      newState.rivalHoldings,
+      newState.products.length,
+      (newState.hardwareDevices || []).length
+    );
+    if (antiNext.breakupWarningActive && antiPrev.breakupMonthsLeft > 0) {
+      antiNext.breakupMonthsLeft = Math.max(0, antiPrev.breakupMonthsLeft - 1);
+      if (antiNext.breakupMonthsLeft === 0 && !newState.infiniteCash) {
+        const fine = Math.round(Math.max(120000, valuation * 0.015));
+        newState.cash -= fine;
+        antiNext.finesPaidTotal += fine;
+        antiNext.lastFineAmount = fine;
+        antiNext.breakupMonthsLeft = 6;
+        newState.notifications.unshift({
+          id: `notif_anti_fine_${Date.now()}`,
+          date: newDate,
+          title: 'Antitrust Penalty Assessed',
+          message: `Regulators fined ${newState.companyName} $${fine.toLocaleString()} for ${antiNext.combinedMarketSharePct}% combined market share.`,
+          type: 'alert',
+          read: false,
+        });
+      }
+    }
+    newState.antitrustState = antiNext;
 
     newState.financialHistory.unshift({
       month: newDate.month === 1 ? 12 : newDate.month - 1,

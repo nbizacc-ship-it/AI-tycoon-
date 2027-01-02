@@ -118,6 +118,154 @@
   background: radial-gradient(60% 100% at 50% 0%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 70%);
 }
 
+/* Devices Tycoon (Steam) Full-Bleed Studio, Exchange & Diorama Visual System */
+.dt-display {
+  font-family: 'Barlow Condensed', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.dt-shell {
+  background: linear-gradient(180deg, #0d1528 0%, #090e1c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 28px 80px -18px rgba(0, 0, 0, 0.88);
+}
+
+.dt-card {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(8px);
+}
+
+.dt-well {
+  background: rgba(8, 13, 28, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+/* Vibrant Device Studio Canvases (matching real Devices Tycoon screenshots) */
+.dt-bg-studio-design {
+  background:
+    radial-gradient(62% 72% at 22% 18%, rgba(236, 72, 153, 0.72) 0%, rgba(124, 58, 237, 0.56) 44%, rgba(14, 116, 144, 0) 78%),
+    radial-gradient(65% 75% at 88% 82%, rgba(14, 165, 233, 0.75) 0%, rgba(30, 58, 138, 0.55) 50%, rgba(15, 23, 42, 0) 85%),
+    linear-gradient(135deg, #4c1d95 0%, #1e1b4b 52%, #075985 100%);
+}
+
+.dt-bg-studio-internals {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    radial-gradient(55% 65% at 50% 48%, rgba(56, 189, 248, 0.34) 0%, rgba(29, 78, 216, 0.28) 45%, rgba(15, 23, 42, 0) 82%),
+    linear-gradient(135deg, #0b3a6e 0%, #172554 55%, #3b1d6e 100%);
+  background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
+}
+
+.dt-bg-studio-thermal {
+  background:
+    linear-gradient(rgba(125, 211, 252, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.05) 1px, transparent 1px),
+    radial-gradient(55% 65% at 45% 50%, rgba(6, 182, 212, 0.36) 0%, rgba(3, 105, 161, 0.22) 48%, rgba(7, 17, 36, 0) 85%),
+    linear-gradient(135deg, #062847 0%, #0b4a6f 52%, #071d3a 100%);
+  background-size: 24px 24px, 24px 24px, 100% 100%, 100% 100%;
+}
+
+.dt-bg-studio-blueprint {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+    radial-gradient(58% 68% at 52% 46%, rgba(148, 163, 184, 0.34) 0%, rgba(51, 65, 85, 0.42) 55%, rgba(15, 23, 42, 0.78) 100%),
+    linear-gradient(135deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background-size: 22px 22px, 22px 22px, 100% 100%, 100% 100%;
+}
+
+/* Dramatic Stock Exchange Glow Backdrop (matching real Investing screen) */
+.dt-bg-exchange {
+  background:
+    radial-gradient(45% 42% at 62% 36%, rgba(217, 70, 239, 0.32) 0%, rgba(88, 28, 135, 0.14) 45%, transparent 78%),
+    radial-gradient(50% 48% at 78% 58%, rgba(245, 158, 11, 0.16) 0%, transparent 65%),
+    radial-gradient(55% 60% at 38% 20%, rgba(59, 130, 246, 0.28) 0%, transparent 70%),
+    linear-gradient(135deg, #090624 0%, #120b38 48%, #071026 100%);
+}
+
+/* Deep Royal-Indigo Void for Floating 3D Flagship Store Diorama */
+.dt-bg-retail {
+  background:
+    radial-gradient(60% 55% at 50% 34%, rgba(56, 78, 168, 0.38) 0%, rgba(22, 24, 72, 0.65) 52%, #0a0c24 100%);
+}
+
+/* Glowing Ticker Rows in Exchange */
+.dt-ticker-pos {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.06) 65%, transparent 100%);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+}
+
+.dt-ticker-neg {
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.28) 0%, rgba(244, 63, 94, 0.06) 65%, transparent 100%);
+  border: 1px solid rgba(251, 113, 133, 0.28);
+}
+
+/* Frosted Devices Tycoon ◀ value ▶ Arrow Stepper Bar */
+.dt-stepper-bar {
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+}
+
+.dt-showroom-stage {
+  background: transparent;
+  perspective: 980px;
+}
+
+.dt-showroom-floor {
+  background: radial-gradient(ellipse 52% 48% at 50% 50%, rgba(56, 189, 248, 0.26) 0%, rgba(15, 23, 42, 0) 74%);
+}
+
+.dt-3d-object {
+  transform-style: preserve-3d;
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.dt-tab-active {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #ffffff;
+  border-color: rgba(254, 215, 170, 0.65);
+  box-shadow: 0 6px 18px -4px rgba(249, 115, 22, 0.65);
+}
+
+.dt-tab-idle {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.86);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.dt-tab-idle:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+/* Clean Contract Paper Surface (M&A / Negotiations) */
+.dt-contract-paper {
+  background: linear-gradient(180deg, #f8fafc 0%, #e9edf2 100%);
+  color: #0f172a;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52);
+}
+
+@media (max-width: 739px) and (max-height: 540px) and (orientation: landscape) {
+  .hud-dock-bar {
+    padding: 0.18rem 0.35rem !important;
+    gap: 0.1rem !important;
+  }
+  .hud-dock-btn {
+    width: 1.68rem !important;
+    height: 1.68rem !important;
+  }
+  .hud-dock-plus {
+    width: 2.05rem !important;
+    height: 2.05rem !important;
+    margin: -0.2rem 0.2rem !important;
+  }
+}
+
 /* Compositor-only Game Juice Keyframes */
 @keyframes floatPopupRise {
   0% {

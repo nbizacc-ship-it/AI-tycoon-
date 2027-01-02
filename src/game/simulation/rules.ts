@@ -40,6 +40,7 @@ import {
   calculateEloDelta,
   GAUNTLET_STRATEGIES,
 } from './features';
+import { calculateEmpireMonthlyFinances } from './devicesTycoon';
 
 export function calculateAvailableCompute(
   inventory: OwnedHardware[],
@@ -728,6 +729,15 @@ export function calculateMonthlyFinances(state: GameState): {
     marketing: number;
     campaignMarketing: number;
     productOperations: number;
+    hardwareSales: number;
+    subsidiaryProfit: number;
+    stockDividendsIn: number;
+    retailLeases: number;
+    manufacturingCost: number;
+    warehouseHoldingFee: number;
+    shareholderDividendsOut: number;
+    shortBorrowFees: number;
+    antitrustCompliance: number;
   };
 } {
   let subscriptionsRev = 0;
@@ -749,8 +759,15 @@ export function calculateMonthlyFinances(state: GameState): {
     productOperations += serverCost;
   }
 
+  const empire = calculateEmpireMonthlyFinances(state);
   const freelanceRev = 0;
-  const totalRevenue = subscriptionsRev + apiRev + enterpriseRev;
+  const totalRevenue =
+    subscriptionsRev +
+    apiRev +
+    enterpriseRev +
+    empire.hardwareSales +
+    empire.subsidiaryProfit +
+    empire.stockDividendsIn;
 
   const teamMods = calculateTeamModifiers(state.employees || [], state.globalProductivityBonus ?? 0);
   const salaries = (state.employees || []).reduce((acc, emp) => acc + Math.max(0, emp.salaryMonthly || 0), 0);
@@ -786,7 +803,13 @@ export function calculateMonthlyFinances(state: GameState): {
     officeRent +
     marketing +
     cloudStorage +
-    productOperations;
+    productOperations +
+    empire.retailLeases +
+    empire.manufacturingCost +
+    empire.warehouseHoldingFee +
+    empire.shareholderDividendsOut +
+    empire.shortBorrowFees +
+    empire.antitrustCompliance;
 
   const netProfit = totalRevenue - totalExpenses;
   const burnRate = netProfit < 0 ? Math.abs(netProfit) : 0;
@@ -811,6 +834,15 @@ export function calculateMonthlyFinances(state: GameState): {
       marketing,
       campaignMarketing: activeCampaignSpend,
       productOperations,
+      hardwareSales: empire.hardwareSales,
+      subsidiaryProfit: empire.subsidiaryProfit,
+      stockDividendsIn: empire.stockDividendsIn,
+      retailLeases: empire.retailLeases,
+      manufacturingCost: empire.manufacturingCost,
+      warehouseHoldingFee: empire.warehouseHoldingFee,
+      shareholderDividendsOut: empire.shareholderDividendsOut,
+      shortBorrowFees: empire.shortBorrowFees,
+      antitrustCompliance: empire.antitrustCompliance,
     },
   };
 }
